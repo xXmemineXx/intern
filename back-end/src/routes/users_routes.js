@@ -24,12 +24,12 @@ router.post('/validate', validate(accountStatusSchema), users.update)
 							user notifications
 =====================================================================*/
 
-router.post('/notifications/', auth, users.listNotifications)
+router.get('/notifications/', auth, users.listNotifications)
 
-router.post('/notifications/count', auth, users.unreadCount)
+router.get('/notifications/count', auth, users.unreadCount)
 
-router.post('notification/mark', auth, users.markAsRead)
+router.get('notification/mark', auth, users.markAsRead)
 
-router.post('notifications/markAll', auth, users.markAllAsRead)
+router.get('notifications/markAll', auth, users.markAllAsRead)
 
 module.exports = router;

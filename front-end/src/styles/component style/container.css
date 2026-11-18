@@ -1,0 +1,40 @@
+.HLayout {
+	position: relative;
+	overflow-x: auto;
+	  overflow-y: hidden;
+	  white-space: nowrap;
+	padding: 10px;
+	display: flex;
+	background-color: lightgrey;
+	transition: 0.5s;
+}
+
+.boxedLayout {
+	padding: 10px;
+	background-color: lightgray;
+	transition: 0.2s;
+	display: block;
+	justify-items: center;
+}
+
+.boxedLayout .card {
+	margin: 15px;
+}
+
+.labelTag {
+	display: flex;
+	align-items: center;
+	justify-items: center;
+}
+
+.labelTag img {
+	width: 20px;
+	height: 20px;
+	margin-inline: 10px;
+	transform: rotateZ(90deg);
+	transition: 0.5s;
+}
+
+.Fcontainer:has(.boxedLayout) .labelTag img {
+	transform: rotateZ(180deg);
+}

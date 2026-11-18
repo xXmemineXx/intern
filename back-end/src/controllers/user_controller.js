@@ -1,4 +1,5 @@
 const user_service = require('../services/users_services')
+const prisma = require('../prisma')
 
 const jwt = require('jsonwebtoken')
 const bcrypt = require('bcrypt')
@@ -80,7 +81,7 @@ exports.me = async (req, res, next) => {
 		const user = await user_service.getId(req.user.id_)
 		if (!user) return res.status(401).json({ message: 'Unauthorized' })
 
-		res.json({ id: user.id_, name: user.name_, role: user.role_, regime: user.regime_ })
+		res.json({ id: user.id_, name: user.name_, role: user.role_, regime: user.regime_, service : user.service })
 	} catch (err) {
 		next(err)
 	}
@@ -99,7 +100,8 @@ exports.subordinates = async (req, res, next) => {
 };
 
 /*===============================================
-			user notifications
+			user notifications controller + seervice
+			//to do : separate them
 ================================================*/
 
 exports.listNotifications = async (req, res, next) => {

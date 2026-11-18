@@ -21,11 +21,11 @@ export default function Layout() {
 	}
 
 	useEffect(() => {
-	if (!localStorage.getItem('token')) return
+		if (!localStorage.getItem('token')) return
 
-	api.get('/users/me')
-		.then(res => setUser(res.data))
-		.catch(() => localStorage.removeItem('token'))
+		api.get('/users/me')
+			.then(res => setUser(res.data))
+			.catch(() => localStorage.removeItem('token'))
 	}, [])
 
 	const is_mobile = useMediaQuery('(max-width: 767px)')

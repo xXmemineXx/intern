@@ -74,7 +74,7 @@ function MainPage_M({onLogout, user}) {
 			</div>
 
 			<main className="page_slot">
-				<Outlet />
+				<Outlet context={{user}}/>
 			</main>
 		</div>
 	)

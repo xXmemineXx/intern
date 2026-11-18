@@ -1,0 +1,14 @@
+.card {
+	padding: 5px;
+	border-radius: 15px;
+	background-color: ghostwhite;
+	margin-inline: 15px;
+	display: flex;
+	transition: 0.2s;
+}
+
+.block {
+	padding: 2px;
+	margin-inline: 5px;
+	transition: 0.3s;
+}

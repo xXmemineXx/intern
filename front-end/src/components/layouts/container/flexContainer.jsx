@@ -1,13 +1,22 @@
 import {useState} from 'react'
 
-export function Horizontal( { contents, ContentType, label } ) {
+import collapse from '@/assets/collapse.png'
+import '@/styles/component style/container.css'
+
+export function Horizontal( { contents, ContentType, label, focus } ) {
 	const [isVertical, setIsVertical] = useState(true)
 	return (
-		<div className={isVertical ? "VLayout" : "boxedLayout"}>
-			<p onClick={() => setIsVertical(s => !s)}> {label} </p>
-			{contents.map(o => (
-				<ContentType object={o.object} key={o.key} />
-			))}
+		<div className="Fcontainer">
+			<div className="labelTag"
+				 onClick={() => setIsVertical(s => !s)}> 
+				<p> {label} </p>
+				<img src={collapse}/>
+			</div>
+			<div className={isVertical ? "HLayout" : "boxedLayout"}>
+				{contents.map(o => (
+					<ContentType object={o.object} key={o.id} isVertical = {isVertical} callback={focus}/>
+				))}
+			</div>
 		</div>
 	)
 }

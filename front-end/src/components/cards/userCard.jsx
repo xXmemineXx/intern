@@ -1,14 +1,21 @@
-export function Card({object, key}) {
+import '@/styles/component style/cards.css'
 
+export function Card({object, isVertical, callback}) {
 	return (
-		<div key={key}>
-			<p>i am a user card</p>
-			<p> {object.id} </p>
-			<p> {object.name} </p>
-			<p> {object.firstname} </p>
-			<p> {object.regime} </p>
-			<p> {object.role} </p>
-			<p> {object.poste} </p>
+		<div className="card" onClick={() => callback}>
+			<div className="block">
+				<p> IM : {object.id_} </p>
+				<p> Name : {object.name_} </p>
+				<p> Firstname : {object.firstname_} </p>
+			</div>
+			{isVertical 
+				? ""
+				: <div className="block">
+					<p> regime : {object.regime_} </p>
+					<p> role : {object.account_role} </p>
+					<p> poste : {object.poste} </p>
+				 </div> 
+			}
 		</div>
 	)
 }
