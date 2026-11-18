@@ -1,4 +1,5 @@
 import useMediaQuery from '@/hooks/media_query'
+import {useNavigate} from 'react-router-dom'
 import {DLayout} from '@/components/layouts/desktop/desktop_layout.jsx'
 import {MLayout} from '@/components/layouts/mobile/mobile_layout.jsx'
 import api from '@/services/api' 
@@ -11,9 +12,11 @@ import '@/styles/layout.css'
 
 export default function Layout() {
 	const [user, setUser] = useState(null)
+	const navigate = useNavigate()
 
 	function handleLogout() {
 		localStorage.removeItem('token')
+		navigate('/')
 		setUser(null)
 	}
 

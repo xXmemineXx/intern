@@ -15,3 +15,9 @@ export async function signUp(data) {
 	const res = await api.post('/users/', data)
 	return res.data
 }
+
+export async function getSubordinates() {
+	if (!localStorage.getItem('token')) return
+	const res = await api.get('/users/subordinates')
+	return res.data
+}

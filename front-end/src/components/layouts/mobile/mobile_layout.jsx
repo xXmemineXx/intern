@@ -1,5 +1,6 @@
 import { Sign_in, Sign_up } from '@/components/pages/authentication.jsx'
 import {useState, useEffect} from 'react'
+import {useNavigate, Outlet} from 'react-router-dom'
 
 import {useClickOutside} from '@/hooks/clickEvent'
 
@@ -12,11 +13,6 @@ import home from '@/assets/home.png'
 import historyImg from '@/assets/history.png'
 import add from '@/assets/add.png'
 import logout from '@/assets/logout.png'
-
-import Dashboard from '@/components/pages/dashboard'
-import history from '@/components/pages/history'
-import permit from '@/components/pages/permit'
-import review from '@/components/pages/review'
 
 export function MLayout( { user, onLogin, onLogout } ) {
 	let divClass = user ? "background" : "logBackground"
@@ -36,15 +32,12 @@ function MainPage_M({onLogout, user}) {
 
 	const [showLogout, setShowLogout] = useState(false)
 
+	const navigate = useNavigate()
+
 	const ref = useClickOutside(() => {
 		setShowNotif(false)
 		setShowUser(false)
 	})
-
-	useEffect(() => {
-		showUser ? setShowNotif(false) : setShowNotif(showNotif)
-		showNotif ? setShowUser(false) : setShowUser(showUser)
-	}, [showUser, showNotif])
 
 	return (
 		<div>
@@ -56,12 +49,12 @@ function MainPage_M({onLogout, user}) {
 			/>
 
 			<Floating objects={[
-				{id : 'home', options : 'home', image : home, callback : undefined, img : true},
-				{id : 'history', options : 'history', image : historyImg, callback : undefined, img : true},
-				{id : 'add', options : 'add', image : add, callback : undefined, img : true},
+				{id : 'home', options : 'home', image : home, callback : () => navigate('/'), img : true},
+				{id : 'history', options : 'history', image : historyImg, callback : () => navigate('/history'), img : true},
+				{id : 'add', options : 'add', image : add, callback : () => navigate('/permit'), img : true},
 			]}/>
 
-			<div className={showUser ? "userPane" : "hiddenPan"}>
+			<div className={showUser ? "userPane" : "hiddenPan"} ref={ref}>
 				<div>
 					<p>IM : {user.id}</p>
 					<p>name : {user.name}</p>
@@ -80,6 +73,9 @@ function MainPage_M({onLogout, user}) {
 				 
 			</div>
 
+			<main className="page_slot">
+				<Outlet />
+			</main>
 		</div>
 	)
 }

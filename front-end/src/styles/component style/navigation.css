@@ -24,6 +24,7 @@
 }
 
 .topBar .ButtonIcon {
+	z-index: 3;
 	transition: 0.3s;
 	width: 40px;
 	height: 40px;
@@ -45,7 +46,7 @@
 	top: 0px;
 	background-color: grey;
 	height: 100vh;
-	width: 10vw;
+	width: 80px;
 	align-content: center;
 	justify-content: center;
 	justify-items: center;
@@ -53,10 +54,11 @@
 
 .lateralBar .navButton {
 	background-color: ghostwhite;
+	z-index: 2;
 	border-radius: 50%;
 	position: relative;
 	margin: 15px;
-	padding: 10px;
+	padding: 2px;
 	display: flex;
 	justify-content: center;
 	align-content: center;
@@ -64,7 +66,10 @@
 }
 
 .lateralBar .navButton:hover p {
-	transform: translateX(52px);
+	left: 0px;
+	z-index: 0;
+	transform: translateX(58px);
+	position: absolute;
 	opacity: 1;
 	transition: 0.5s;
 	background-color: ghostwhite;
@@ -97,6 +102,7 @@
 
 .floating {
 	position: fixed;
+	z-index: 2;
 	background-color: grey;
 	display: flex;
 	border-radius: 15px;

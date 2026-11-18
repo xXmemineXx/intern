@@ -11,13 +11,17 @@ exports.list = async (req, res, next) => {
 	}
 }
 
+
 exports.create = async (req, res, next) => {
 	try {
-		const { password } = req.body
+		const { password} = req.body
+		let { req_type } = req.body
 		const password_hash = await bcrypt.hash(password, 10)
 		delete req.body.password
+		delete req.req_type
 		req.body.password_hash = password_hash
-		const user = await user_service.create(req.body)
+		if (req_type == undefined) req_type = 'create_user'
+		const user = await user_service.create(req_type, req.body)
 		res.status(201).json(user)
 	} catch (err) {
 		next(err)
@@ -76,8 +80,87 @@ exports.me = async (req, res, next) => {
 		const user = await user_service.getId(req.user.id_)
 		if (!user) return res.status(401).json({ message: 'Unauthorized' })
 
-		res.json({ id: user.id_, name: user.name_, role: user.role_ })
+		res.json({ id: user.id_, name: user.name_, role: user.role_, regime: user.regime_ })
 	} catch (err) {
 		next(err)
 	}
 }
+
+exports.subordinates = async (req, res, next) => {
+	try {
+	  const userId = req.user.id_;
+
+	  const subordinates = await user_service.subordinates(userId)
+
+	  res.json(subordinates);
+	} catch (err) {
+	  next(err);
+	}
+};
+
+/*===============================================
+			user notifications
+================================================*/
+
+exports.listNotifications = async (req, res, next) => {
+  try {
+    const userId = req.user.id_;
+
+    const notifs = await prisma.notification.findMany({
+      where: { user_id: userId },
+      orderBy: { created_at: 'desc' },
+      take: 50,
+    });
+
+    res.json(notifs);
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.unreadCount = async (req, res, next) => {
+  try {
+    const userId = req.user.id_;
+
+    const unread = await prisma.notification.count({
+      where: { user_id: userId, read_at: null },
+    });
+
+    res.json({ unread });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.markAsRead = async (req, res, next) => {
+  try {
+    const userId = req.user.id_;
+    const notifId = Number(req.params.id);
+
+    // the user_id filter makes sure nobody can touch another user's rows
+    const result = await prisma.notification.updateMany({
+      where: { notif_id: notifId, user_id: userId, read_at: null },
+      data: { read_at: new Date() },
+    });
+
+    // result.count = number of rows updated (0 = not found or already read)
+    res.json({ updated: result.count });
+  } catch (err) {
+    next(err);
+  }
+};
+	
+exports.markAllAsRead = async (req, res, next) => {
+  try {
+    const userId = req.user.id_;
+
+    const result = await prisma.notification.updateMany({
+      where: { user_id: userId, read_at: null },
+      data: { read_at: new Date() },
+    });
+
+    res.json({ updated: result.count });
+  } catch (err) {
+    next(err);
+  }
+};

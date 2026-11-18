@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -10,11 +11,13 @@ datasource db {
 model permit {
   permit_id                                        Int                @id @default(autoincrement())
   submit_date                                      DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Date
+  special_permit                                   Boolean            @default(false)
   permit_type                                      Int
   leave_start                                      DateTime           @db.Date
   leave_duration                                   Int
   account_id                                       String             @db.VarChar(20)
   permit_status                                    String             @default("waiting") @db.VarChar(10)
+  notification_notification_permitTopermit         notification[]     @relation("notification_permitTopermit")
   account                                          users              @relation(fields: [account_id], references: [id_], onDelete: NoAction, onUpdate: NoAction)
   permit_type_permit_permit_typeTopermit_type      permit_type        @relation("permit_permit_typeTopermit_type", fields: [permit_type], references: [type_id], onDelete: NoAction, onUpdate: NoAction)
   permit_documents_permit_documents_permitTopermit permit_documents[] @relation("permit_documents_permitTopermit")
@@ -34,24 +37,25 @@ model review {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model users {
-  id_              String   @id @db.VarChar(20)
-  password_hash    String   @db.VarChar(255)
-  name_            String   @db.VarChar(20)
-  firstname_       String?  @db.VarChar(30)
-  phone_           String   @db.VarChar(13)
-  mail_            String?  @default("") @db.VarChar(40)
-  regime_          String?  @default("civil") @db.VarChar(10)
-  service          String   @db.VarChar(40)
-  poste            String   @db.VarChar(20)
-  decisional_power Boolean? @default(false)
-  superior_id      String?  @db.VarChar(20)
-  account_role     String?  @default("worker") @db.VarChar(20)
-  account_status   String?  @default("pending") @db.VarChar(15)
+  id_              String         @id @db.VarChar(20)
+  password_hash    String         @db.VarChar(255)
+  name_            String         @db.VarChar(20)
+  firstname_       String?        @db.VarChar(30)
+  phone_           String         @db.VarChar(13)
+  mail_            String?        @default("") @db.VarChar(40)
+  regime_          String?        @default("civil") @db.VarChar(10)
+  service          String         @db.VarChar(40)
+  poste            String         @db.VarChar(20)
+  decisional_power Boolean?       @default(false)
+  superior_id      String?        @db.VarChar(20)
+  account_role     String?        @default("worker") @db.VarChar(20)
+  account_status   String?        @default("validated") @db.VarChar(15)
   balance          Json?
+  notification     notification[]
   permit           permit[]
   review           review[]
-  users            users?   @relation("usersTousers", fields: [superior_id], references: [id_], onDelete: NoAction, onUpdate: NoAction)
-  other_users      users[]  @relation("usersTousers")
+  users            users?         @relation("usersTousers", fields: [superior_id], references: [id_], onDelete: NoAction, onUpdate: NoAction)
+  other_users      users[]        @relation("usersTousers")
 }
 
 model permit_documents {
@@ -68,4 +72,27 @@ model permit_type {
   min_day                                Int
   max_day                                Int?
   permit_permit_permit_typeTopermit_type permit[] @relation("permit_permit_typeTopermit_type")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model requests {
+  request_id  Int      @id @default(autoincrement())
+  req_type    String   @db.VarChar(20)
+  req_content Json
+  submit_date DateTime @default(dbgenerated("CURRENT_DATE")) @db.Date
+  status      String   @default("waiting") @db.VarChar(15)
+}
+
+model notification {
+  notif_id                           Int       @id @default(autoincrement())
+  user_id                            String    @db.VarChar(20)
+  kind                               String    @db.VarChar(30)
+  permit                             Int?
+  message                            String?   @default("")
+  created_at                         DateTime  @default(now()) @db.Timestamptz(6)
+  read_at                            DateTime? @db.Timestamptz(6)
+  permit_notification_permitTopermit permit?   @relation("notification_permitTopermit", fields: [permit], references: [permit_id], onDelete: NoAction, onUpdate: NoAction)
+  users                              users     @relation(fields: [user_id], references: [id_], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([user_id], map: "idx_notif_unread", where: raw("(read_at IS NULL)"))
 }

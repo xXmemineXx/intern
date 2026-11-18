@@ -30,6 +30,7 @@ export default function Text_input(in_type) {
 			<div className="in_holder">
 				<label for={in_type.name}> {in_type.label} </label>
 				<input type={show ? "text" : "password"} 
+						value={in_type.value}
 						name={in_type.name} 
 						placeholder={plc}
 						className="input"

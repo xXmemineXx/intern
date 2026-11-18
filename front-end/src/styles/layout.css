@@ -24,6 +24,16 @@
 	height: 90%;
 }
 
+@media(max-width: 767px) {
+	.content {
+		position: absolute;
+		right: 0px;
+		bottom: 0px;
+		width: 100%;
+		height: 90%;
+	}
+}
+
 .user {
 	z-index: -1;
 	display: flex;

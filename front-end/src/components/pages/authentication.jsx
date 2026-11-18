@@ -88,7 +88,7 @@ export function Sign_up({className, onSuccess, on_switch}) {
 	const [service, setService] = useState('')
 	const [post, setPost] = useState('')
 	const [decision, setDecision]  = useState(Boolean)
-	const [superior, setSuperior] = useState('')
+	const [superior, setSuperior] = useState(null)
 	const [confirmPswd, setConfirmPswd] = useState('')
 	const [pswd, setPswd] = useState('')
 
@@ -102,6 +102,7 @@ export function Sign_up({className, onSuccess, on_switch}) {
 			return	
 		}
 
+		let sup = (superior == "") ? null : superior
 		const newUser = {
 			'id_' : im,
 			'name_' : name,
@@ -112,7 +113,7 @@ export function Sign_up({className, onSuccess, on_switch}) {
 			'service' : service,
 			'poste' : post,
 			'decisional_power' : decision,
-			'superior_id' : superior,
+			'superior_id' : sup,
 			'password' : pswd
 		}
 
@@ -188,8 +189,8 @@ export function Sign_up({className, onSuccess, on_switch}) {
 					label="decision on permits"
 					type="select"
 					options={[
-						{value : true, label : 'yes'},
 						{value : false, label : 'no'},
+						{value : true, label : 'yes'},
 					]}
 					onChange={ e => setDecision(e.target.value === "true")}
 			/>
