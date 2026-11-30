@@ -2,7 +2,41 @@ const prisma = require('../prisma');
 
 exports.list = async() => prisma.users.findMany();
 
+exports.serviceList = async() => prisma.services.findMany();
+
+exports.listSameService = async (service) => {
+  try {
+    return await prisma.users.findMany({
+      select : {
+        id_ : true,
+        name_ : true,
+        firstname_ : true,
+        regime_ : true,
+        account_role : true,
+        poste : true,
+      },
+      where : {service : service}
+    })
+  } catch (err) {
+    throw err
+  }
+}
+
 exports.getId = async (id) => prisma.users.findUnique({
+  select : {
+    id_ : true,
+    name_ : true,
+    account_role : true,
+    regime_ : true,
+    service : true,
+    password_hash : true,
+    services : {
+      select : {
+        service_id : true,
+        service_initials : true,
+      },
+    },
+  },
 	where : {id_ : id} 
 })
 
@@ -54,3 +88,8 @@ exports.subordinates = async (id) => {
     throw (err)
   }
 }
+
+/*=====================================================
+                  notification services
+======================================================*/
+

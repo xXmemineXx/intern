@@ -108,6 +108,7 @@ export default function Text_input(in_type) {
 			<input 	className="input"
 					type={in_type.type}
 					name={in_type.name}
+					value={in_type.value}
 					placeholder={plc}
 					onChange={in_type.onChange}>
 			</input>

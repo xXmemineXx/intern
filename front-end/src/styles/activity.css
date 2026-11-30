@@ -1,0 +1,40 @@
+.addList {
+	position: absolute;
+	right: 0px;
+	z-index: 4;
+}
+
+.listContainer {
+	transform: translateY(-10px);
+	position: relative;
+	display: grid;
+	opacity: 0;
+	transition: 0.3s;
+}
+
+.listContainer > * {
+	grid-area: 1 / 1;
+}
+
+.add {
+	transition: 0.2s;
+	z-index: 4;
+	background-color: grey;
+	padding: 4px;
+	border-radius: 3px;
+	transition: 0.2s;
+	cursor: pointer;
+	border: 1px solid black;
+	text-align: center;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+.add:hover {
+	background-color: lightgray;
+	transition: 0.2s;
+}
+
+.listed {
+	transform: translateY(10px);
+	transition: 0.3s;
+}

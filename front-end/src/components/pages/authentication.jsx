@@ -1,6 +1,6 @@
 import {useState, useEffect} from 'react'
 import { login } from '@/services/auth'
-import { signUp, authMe } from '@/services/leave'
+import { signUp, authMe, getServices } from '@/services/leave'
 
 import Field from '@/components/buttons and fields/input'
 import Button from '@/components/buttons and fields/button'
@@ -76,6 +76,32 @@ export function Sign_in({on_switch, onSuccess}) {
 export function Sign_up({className, onSuccess, on_switch}) {
 	let classes = "sign_field " + className
 
+	const [serviceList, setServiceList] = useState([])
+
+	useEffect(() => {
+	  let active = true // stops a late response from updating an unmounted component
+
+	  async function load() {
+	    if (document.hidden) return // skip while the tab isn't visible
+	    try {
+	      const data = await getServices()
+	      if (active) setServiceList(data ?? [])
+	    } catch (err) {
+	      console.error(err)
+	    }
+	  }
+
+	  load()
+	  const id = setInterval(load, 30000)
+	  window.addEventListener('focus', load)
+
+	  return () => {
+	    active = false
+	    clearInterval(id)
+	    window.removeEventListener('focus', load)
+	  }
+	}, [])
+
 	const [step, setStep] = useState(false)
 
 	const [name, setName] = useState('')
@@ -85,7 +111,7 @@ export function Sign_up({className, onSuccess, on_switch}) {
 
 	const [im, setIm] = useState('')
 	const [regime, setRegime] = useState('civil')
-	const [service, setService] = useState('')
+	const [service, setService] = useState(1)
 	const [post, setPost] = useState('')
 	const [decision, setDecision]  = useState(Boolean)
 	const [superior, setSuperior] = useState(null)
@@ -125,17 +151,19 @@ export function Sign_up({className, onSuccess, on_switch}) {
 		}
 	}
 
-	const step1 = <div>
+	const step1 = <div key="step1">
 		<h3> enter your personal information </h3>
 			
 			<Field name="name"
 					label="name"
 					type="text"
+					value={name}
 					onChange={ e => setName(e.target.value)}
 			/>
 			<Field name="firstname"
 					label="first name"
 					type="text"
+					value={firstname}
 					onChange={ e => setFirstname(e.target.value)}
 			/>
 			<Field name="phone"
@@ -146,6 +174,7 @@ export function Sign_up({className, onSuccess, on_switch}) {
 			<Field name="email"
 					label="email"
 					type="email"
+					value={email}
 					onChange={ e =>  setEmail(e.target.value)}
 			/>
 			<Button className="action"
@@ -154,19 +183,27 @@ export function Sign_up({className, onSuccess, on_switch}) {
 			/>
 	</div>
 
-	const step2 = <div>
+	const step2 = <div key="step2">
 		<h3> enter your professional informations </h3>
 
 			<Field name="IM"
 					label="IM"
 					type="text"
+					value={im}
 					onChange={ e => setIm(e.target.value)}
 			/>
 
 			<Field	name="service"
 					label="service"
-					type="text"
-					onChange={ e => setService(e.target.value)}
+					type="select"
+					options={serviceList.map(o => (
+							{value : o.service_id, label : o.service_initials}
+						))}
+					onChange={ e => {
+							const v = e.target.value
+							setService(v === '' ? null : Number(v))
+						}
+					}
 			/>
 			<Field name="regime"
 					label="regime"

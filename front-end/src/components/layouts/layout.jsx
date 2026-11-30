@@ -12,6 +12,7 @@ import '@/styles/layout.css'
 
 export default function Layout() {
 	const [user, setUser] = useState(null)
+	const [followed, setFollowed] = useState(null)
 	const navigate = useNavigate()
 
 	function handleLogout() {
@@ -32,5 +33,5 @@ export default function Layout() {
 
 	let Child = is_mobile ? MLayout : DLayout
 
-	return  <Child user={user} onLogin={setUser} onLogout={handleLogout} />
+	return  <Child user={user} onLogin={setUser} onLogout={handleLogout} followed={followed} follow={setFollowed}/>
 }

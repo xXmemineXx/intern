@@ -1,6 +1,11 @@
-.navButton p {
+.navButton .navLabel {
 	position: absolute;
 	opacity: 0;
+	cursor: pointer;
+}
+
+.ButtonIcon {
+	cursor: pointer;
 }
 
 .topBar {
@@ -16,9 +21,10 @@
 	justify-content: center;
 	justify-items: center;
 	border-bottom-left-radius: 15px;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
-.topBar .navButton:hover p {
+.topBar .navButton:hover .navLabel {
 	transform: translateY(150%);
 	opacity: 1;
 	transition: 0.3s;
@@ -41,6 +47,27 @@
 	justify-items: center;
 }
 
+.navContent {
+	position: relative;
+	cursor: pointer;
+}
+
+.navContent p {
+	position: absolute;
+	z-index: 6;
+	color: white;
+	top: 0px;
+	right: 6px;
+	margin: 0px;
+}
+
+.navButton .navContent img {
+	z-index: 3;
+	transition: 0.3s;
+	width: 40px;
+	height: 40px;
+}
+
 .lateralBar {
 	position: relative;
 	left: 0px;
@@ -51,6 +78,7 @@
 	align-content: center;
 	justify-content: center;
 	justify-items: center;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
 .lateralBar .navButton {
@@ -66,7 +94,7 @@
 	justify-items: center;
 }
 
-.lateralBar .navButton:hover p {
+.lateralBar .navButton:hover .navLabel {
 	left: 0px;
 	z-index: 0;
 	transform: translateX(58px);
@@ -113,6 +141,7 @@
 
 	align-items: center;
 	justify-self: center;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
 .floating img {
@@ -122,4 +151,8 @@
 
 .floating .navButton {
 	margin-inline: 5px;
+}
+
+.floating p {
+	display: none;
 }

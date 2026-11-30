@@ -4,6 +4,12 @@ import api from './api'
 					users routes
 =================================================*/
 
+export async function profile() {
+	if (!localStorage.getItem('token'))  return
+	const res = await api.post('/users/profile')
+	return res.data
+}
+
 export async function search(data) {
 	const res = await api.post('/users/find', data)
 	return res.data
@@ -26,6 +32,17 @@ export async function getSubordinates() {
 	return res.data
 }
 
+export async function getSameService(data) {
+	if (!localStorage.getItem('token')) return
+	const res = await api.post('/users/services/', data)
+	return res.data
+}
+
+export async function getServices(data) {
+	const res = await api.get('/users/services')
+	return res.data
+}
+
 /*=====================================================
 					notification routes
 ======================================================*/
@@ -42,9 +59,9 @@ export async function countUnreaded() {
 	return res.data
 }
 
-export async function markAsRead() {
+export async function markAsRead(data) {
 	if (!localStorage.getItem('token')) return
-	const res = await api.get('/users/notifications/mark')
+	const res = await api.post('/users/notifications/mark', data)
 	return res.data
 }
 

@@ -2,7 +2,8 @@ import '@/styles/component style/cards.css'
 
 export function Card({object, isVertical, callback}) {
 	return (
-		<div className="card" onClick={() => callback}>
+		<div className="card" 
+			 onClick={() => callback?.(object)}>
 			<div className="block">
 				<p> IM : {object.id_} </p>
 				<p> Name : {object.name_} </p>

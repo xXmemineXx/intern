@@ -44,7 +44,7 @@ model users {
   phone_           String         @db.VarChar(13)
   mail_            String?        @default("") @db.VarChar(40)
   regime_          String?        @default("civil") @db.VarChar(10)
-  service          String         @db.VarChar(40)
+  service          Int
   poste            String         @db.VarChar(20)
   decisional_power Boolean?       @default(false)
   superior_id      String?        @db.VarChar(20)
@@ -54,6 +54,7 @@ model users {
   notification     notification[]
   permit           permit[]
   review           review[]
+  services         services       @relation(fields: [service], references: [service_id], onDelete: NoAction, onUpdate: NoAction)
   users            users?         @relation("usersTousers", fields: [superior_id], references: [id_], onDelete: NoAction, onUpdate: NoAction)
   other_users      users[]        @relation("usersTousers")
 }
@@ -86,6 +87,7 @@ model requests {
 model notification {
   notif_id                           Int       @id @default(autoincrement())
   user_id                            String    @db.VarChar(20)
+  sender_id                          String?   @db.VarChar(20)
   notif_type                         String    @db.VarChar(30)
   permit                             Int?
   message                            String?   @default("")
@@ -95,4 +97,11 @@ model notification {
   users                              users     @relation(fields: [user_id], references: [id_], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([user_id], map: "idx_notif_unread", where: raw("(read_at IS NULL)"))
+}
+
+model services {
+  service_id       Int     @id @default(autoincrement())
+  service_initials String  @unique @db.VarChar(30)
+  description      String? @default("")
+  users            users[]
 }

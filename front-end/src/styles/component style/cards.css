@@ -5,10 +5,51 @@
 	margin-inline: 15px;
 	display: flex;
 	transition: 0.2s;
+	cursor: pointer;
 }
 
 .block {
 	padding: 2px;
 	margin-inline: 5px;
 	transition: 0.3s;
+}
+
+.notifHead {
+	display: flex;
+	position: relative;
+	min-width: 10vw;
+}
+
+.notifHead p {
+	margin: 5px;
+}
+
+.notifHead .sender {
+	position: absolute;
+	right: 0px;
+}
+
+.notifBody {
+	position: relative;
+	display: flex;
+	padding: 0px;
+}
+
+.notifBody .time {
+	position: absolute;
+	right: 0px;
+	bottom: -35%;
+	color: lightgray;
+}
+
+.notificationCard {
+	background-color: ghostwhite;
+	border: 1px solid black;
+	margin-block: 5px;
+	margin-inline: 10px;
+	border-radius: 15px;
+	display: block;
+	padding: 5px;
+	transition: 0.2s;
+	cursor: pointer;
 }

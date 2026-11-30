@@ -13,9 +13,12 @@ export function Horizontal( { contents, ContentType, label, focus } ) {
 				<img src={collapse}/>
 			</div>
 			<div className={isVertical ? "HLayout" : "boxedLayout"}>
-				{contents.map(o => (
+
+				{(contents && contents[0]?.id !== undefined) 
+					 ? ( contents.map(o => (
 					<ContentType object={o.object} key={o.id} isVertical = {isVertical} callback={focus}/>
-				))}
+				)) ) : "no content"}
+
 			</div>
 		</div>
 	)

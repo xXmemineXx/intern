@@ -10,7 +10,6 @@
 		margin-top: 12%;
 		width: 100%;
 	}
-
 }
 
 .MainPage {
@@ -42,6 +41,9 @@
 	position: relative;
 	width: 100%;
 	height: 100%;
+	overflow-y: auto;
+	overflow-x: hidden;
+	white-space: nowrap;
 }
 
 .content p {
@@ -50,11 +52,12 @@
 
 @media(max-width: 767px) {
 	.content {
-		position: absolute;
+		position: fixed;
 		right: 0px;
 		bottom: 0px;
 		width: 100%;
 		height: 90%;
+		overflow-y: auto;
 	}
 }
 
@@ -70,6 +73,7 @@
 	padding: 5px;
 	border-top-right-radius: 0px;
 	transition: 0.5s;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
 .user img {
@@ -89,13 +93,21 @@
 	transition: 0.5s;
 	border-radius: 15px;
 	border-top-right-radius: 0px;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+.notifContent {
+	max-height: 40vh;
+	overflow-y: auto;
+	overflow-x: hidden;
 }
 
 .showBar {
-	z-index: 2;
+	z-index: 5;
 	opacity: 1;
 	transition: 0.5s;
 	height: fit-content;
+	align-items: center;
 }
 
 .showBar img  {
@@ -125,7 +137,9 @@
 }
 
 .notifPopup {
+	position: relative;
 	background-color: grey;
+	border: 2px solid black;
 	border-radius: 15px;
 	width: 40%;
 	height: 80%;
@@ -140,6 +154,14 @@
 	align-content: center;
 	align-items: center;
 	justify-items: center;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+@media(max-width: 767px) {
+	.notifPopup {
+		width: 60%;
+		height: 40%;
+	}
 }
 
 .glass {
@@ -225,6 +247,7 @@
 	border-radius: 40px;
 	border-top-right-radius: 0px;
 	transition: 0.2s;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
 .usrParam {
@@ -235,6 +258,28 @@
 .usrParam img {
 	width: 50px;
 	margin-left: 5px;
+	padding: 5px;
+	background-color: ghostwhite;
+	border-radius: 50%;
+	cursor: pointer;
+}
+
+.parameters {
+	display: block;
+	padding-inline: 5px;
+	align-content: center;
+}
+
+.parameters .POption {
+	margin-block: 5px;
+	align-content: center;
+	height: 34px;
+	text-align: center;
+	padding-inline: 2px;
+	border: 2px solid black;
+	border-radius: 10px;
+	background-color: lightgray;
+	cursor: pointer;
 }
 
 .logoutM {
@@ -243,6 +288,12 @@
 	transition: 0.2s;
 	opacity: 0;
 	height: 0px;
+}
+
+.logoutDiv {
+	display: flex;
+	align-items: center;
+	padding-inline: 5px;
 }
 
 .toogled {
@@ -254,4 +305,10 @@
 .logoutM img {
 	width: 20px;
 	height: 20px;
+}
+
+@media(max-width: 767px) {
+	.overflow{
+		height: 50%;
+	}
 }

@@ -7,9 +7,14 @@ const {createUserSchema, accountStatusSchema, accountSearch, accountLog} = requi
 
 router.get('/', users.list)
 
+
 router.get('/me', auth, users.me)
 
 router.get('/subordinates', auth, users.subordinates)
+
+router.post('/services/', auth, users.sameService)
+
+router.get('/services', users.listServices)
 
 router.post('/login', validate(accountLog), users.log)
 
@@ -28,8 +33,8 @@ router.get('/notifications/', auth, users.listNotifications)
 
 router.get('/notifications/count', auth, users.unreadCount)
 
-router.get('notification/mark', auth, users.markAsRead)
+router.post('/notifications/mark', auth, users.markAsRead)
 
-router.get('notifications/markAll', auth, users.markAllAsRead)
+router.get('/notifications/markAll', auth, users.markAllAsRead)
 
 module.exports = router;

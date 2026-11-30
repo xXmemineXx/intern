@@ -7,7 +7,7 @@ exports.createUserSchema = z.strictObject({
 	phone_: z.string(),
 	mail_ : z.email(),
 	regime_ : z.string(),
-	service : z.string(),
+	service : z.number().int(),
 	poste : z.string(),
 	decisional_power : z.boolean(),
 	superior_id : z.string().nullable(),
