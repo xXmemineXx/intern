@@ -21,18 +21,18 @@ model permit {
   account                                          users              @relation(fields: [account_id], references: [id_], onDelete: NoAction, onUpdate: NoAction)
   permit_type_permit_permit_typeTopermit_type      permit_type        @relation("permit_permit_typeTopermit_type", fields: [permit_type], references: [type_id], onDelete: NoAction, onUpdate: NoAction)
   permit_documents_permit_documents_permitTopermit permit_documents[] @relation("permit_documents_permitTopermit")
-  review_review_permitTopermit                     review[]           @relation("review_permitTopermit")
+  review                                           review[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model review {
-  review_id                    Int     @id @default(autoincrement())
-  permit                       Int
-  reviewer                     String  @db.VarChar(20)
-  motif                        String? @default("")
-  status                       String  @default("waiting") @db.VarChar(15)
-  permit_review_permitTopermit permit  @relation("review_permitTopermit", fields: [permit], references: [permit_id], onDelete: NoAction, onUpdate: NoAction)
-  account                      users   @relation(fields: [reviewer], references: [id_], onDelete: NoAction, onUpdate: NoAction)
+  review_id Int     @id @default(autoincrement())
+  permit_id Int
+  reviewer  String  @db.VarChar(20)
+  motif     String? @default("")
+  status    String  @default("waiting") @db.VarChar(15)
+  permit    permit  @relation(fields: [permit_id], references: [permit_id], onDelete: NoAction, onUpdate: NoAction, map: "review_permit_fkey")
+  account   users   @relation(fields: [reviewer], references: [id_], onDelete: NoAction, onUpdate: NoAction)
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

@@ -16,7 +16,7 @@ export function Bar({ objects = [], direction = ""}) {
 	return (
 		<div className={position}>
 			{objects.map(o => (
-				<div key={o.id} className="navButton" ref={o.ref} onClick={o.callback}>
+				<div key={o.id} className={o.active ? "activeLink navButton" : "navButton"} ref={o.ref} onClick={o.callback}>
 					<p className="navLabel">{o.options}</p>
 					{o.image
 						? <img src={o.image} alt={o.options} className="ButtonIcon" />
@@ -32,7 +32,7 @@ export function Floating ({objects = []}){
 	return (
 		<div className="floating">
 			{objects.map(o => (
-				<div key={o.id} className="navButton" ref={o.ref} onClick={o.callback}>
+				<div key={o.id} className={o.active ? "activeLink navButton" : "navButton"} ref={o.ref} onClick={o.callback}>
 					<p >{o.options}</p>
 					{o.image
 						? <img src={o.image} alt={o.options} className="ButtonIcon" />

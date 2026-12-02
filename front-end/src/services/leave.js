@@ -38,7 +38,7 @@ export async function getSameService(data) {
 	return res.data
 }
 
-export async function getServices(data) {
+export async function getServices() {
 	const res = await api.get('/users/services')
 	return res.data
 }
@@ -68,5 +68,35 @@ export async function markAsRead(data) {
 export async function markAllAsRead() {
 	if (!localStorage.getItem('token')) return
 	const res = await api.get('users/notifications/markAll')
+	return res.data
+}
+
+/*=======================================================================
+							requests routes
+========================================================================*/
+
+export async function pendingAccounts() {
+	if (!localStorage.getItem('token')) return
+	const res = await api.post('/users/listValidation')
+	return res.data
+}
+
+/*=======================================================================
+							review routes
+========================================================================*/
+
+export  async function pendingReviews() {
+	if (!localStorage.getItem('token')) return
+	const res = await api.get('/review/pending')
+	return res.data
+}
+
+/*===========================================================================
+							permit routes
+============================================================================*/
+
+export async function pendingPermits(data) {
+	if (!localStorage.getItem('token')) return
+	const res = await api.get('/permit/waiting', data)
 	return res.data
 }

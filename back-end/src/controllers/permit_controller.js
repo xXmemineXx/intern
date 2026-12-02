@@ -1,10 +1,10 @@
 const permit_service = require('../services/permit_services')
 
 exports.list = async (req, res, next) => {
-	try{
-		res.json(await permit_service.list(req.body))
+	try {
+		const id = req.user.id_
+		return await permit_service.list(id)
 	} catch (err) {
-		next(err)
+		throw err
 	}
-
 }

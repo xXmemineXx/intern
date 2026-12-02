@@ -89,6 +89,17 @@ exports.subordinates = async (id) => {
   }
 }
 
+exports.listPendingAccount = async (id) => {
+  try {
+    const subordinates = await prisma.$queryRaw`
+      SELECT * FROM get_subordinate_requests(${id}, 'waiting')
+    `;
+    return subordinates
+  } catch (err) {
+    throw (err)
+  }
+}
+
 /*=====================================================
                   notification services
 ======================================================*/

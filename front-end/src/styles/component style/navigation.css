@@ -82,9 +82,7 @@
 }
 
 .lateralBar .navButton {
-	background-color: ghostwhite;
 	z-index: 2;
-	border-radius: 50%;
 	position: relative;
 	margin: 15px;
 	padding: 2px;
@@ -94,17 +92,45 @@
 	justify-items: center;
 }
 
+.lateralBar .navLabel {
+	padding: 0px;
+	margin: 0px;
+}
+
+.lateralBar .navButton:hover {
+	transform: translateY(20%);
+	transition: 0.4s;
+	background-color: ghostwhite;
+	border-radius: 15px;
+	padding: 5px;
+}
+
+.lateralBar .navButton{
+	transition: 0.4s;
+}
+
+.lateralBar .navButton img {
+	width: 60px;
+}
+
 .lateralBar .navButton:hover .navLabel {
 	left: 0px;
 	z-index: 0;
-	transform: translateX(58px);
+	transform: translateY(-90%);
 	position: absolute;
 	opacity: 1;
 	transition: 0.5s;
-	background-color: ghostwhite;
 	border-bottom-right-radius: 15px;
 	border-top-right-radius: 15px;
 	padding: 8px;
+	justify-items: center;
+}
+
+.lateralBar .activeLink {
+	transition: 0.4s;
+	padding: 10px;
+	border-radius: 15px;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
 .lateralBar .actif {
@@ -132,7 +158,7 @@
 .floating {
 	position: fixed;
 	z-index: 2;
-	background-color: grey;
+	background-color: ghostwhite;
 	display: flex;
 	border-radius: 15px;
 	padding-inline: 15px;
@@ -142,6 +168,7 @@
 	align-items: center;
 	justify-self: center;
 	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+	height: 50px;
 }
 
 .floating img {
@@ -151,8 +178,30 @@
 
 .floating .navButton {
 	margin-inline: 5px;
+	transition: 0.5s;
+	padding: 3px;
 }
 
 .floating p {
-	display: none;
+	opacity: 0;
+	height: 0px;
+	margin: 0px;
+}
+
+.floating .activeLink {
+	position: relative;
+	border-bottom-left-radius: 15px;
+	border-bottom-right-radius: 15px;
+	transition: 0.5s;
+	background-color: ghostwhite;
+	transform: translateY(-10px);
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+.floating .activeLink p {
+	transition: 0.5s;
+	opacity: 1;
+	position: absolute;
+	height: 12px;
+	transform: translateY(-200%);
 }

@@ -1,6 +1,6 @@
 import { Sign_in, Sign_up } from '@/components/pages/authentication.jsx'
 import {useState, useEffect, useRef} from 'react'
-import {useNavigate, Outlet} from 'react-router-dom'
+import {useNavigate, Outlet, useLocation} from 'react-router-dom'
 import {getNotifications, countUnreaded, markAsRead, markAllAsRead} from '@/services/leave'
 
 import NotifCard from '@/components/cards/notificationCard'
@@ -10,29 +10,38 @@ import {Floating, Bar} from '@/components/navigation/nav_bar'
 import Input from '@/components/buttons and fields/input'
 import Button from '@/components/buttons and fields/button'
 
-import home from '@/assets/home.png'
+import homeI from '@/assets/home.png'
+import homeA from '@/assets/homeActive.png'
+import activityI from '@/assets/activity.png'
+import activityA from '@/assets/activityActive.png'
+import permitI from '@/assets/permit.png'
+import permitA from '@/assets/permitActive.png'
+
+
 import account from '@/assets/user.png'
 import notification from '@/assets/bell.png'
 import unread from '@/assets/notification.png'
 import logout from '@/assets/logout.png'
-import add from '@/assets/add-B.png'
-import historyImg from '@/assets/history-B.png' 
 
-export function MLayout( { user, onLogin, onLogout } ) {
+export function MLayout( { user, onLogin, onLogout, followed, follow } ) {
 	let divClass = user ? "background" : "logBackground"
 	return (
 		<div className={divClass}>
 			{user 
 				? <MainPage_M onLogout={onLogout}
-							  user={user}/> 
+							  user={user}
+							  followed={followed}
+							  follow={follow}/> 
 				: <Log_M onLogin={onLogin}/>}
 		</div>
 	)
 }
 
-function MainPage_M({onLogout, user}) {
+function MainPage_M({onLogout, user, followed, follow}) {
 	const [showUser, setShowUser] = useState(false)
 	const [showNotif, setShowNotif] = useState(false)
+
+	const [refreshCount, setRefreshCount] = useState(0)
 
 	const [showLogout, setShowLogout] = useState(false)
 	const [notifications, setNotifications] = useState([])
@@ -43,6 +52,14 @@ function MainPage_M({onLogout, user}) {
 	const refNotifDiv = useRef(null)
 	const refUser = useRef(null)
 	const refUserDiv = useRef(null)
+
+	const location = useLocation()
+
+	let home = location.pathname == '/' ? homeA : homeI
+	let permit = location.pathname == '/permit' ? permitA : permitI
+	let activity = location.pathname == '/activity' ? activityA : activityI
+
+
 
 	useClickOutside(() => {
 		setShowNotif(false)
@@ -75,7 +92,7 @@ function MainPage_M({onLogout, user}) {
 	    clearInterval(id)
 	    window.removeEventListener('focus', load)
 	  }
-	}, [])
+	}, [refreshCount])
 
 	useEffect(() => {
 	  let active = true // stops a late response from updating an unmounted component
@@ -99,7 +116,7 @@ function MainPage_M({onLogout, user}) {
 	    clearInterval(id)
 	    window.removeEventListener('focus', load)
 	  }
-	}, [])
+	}, [refreshCount])
 
 	let notifImage = (notifications && notifications[0]?.notif_id !== undefined) ? unread :  notification
 
@@ -118,9 +135,9 @@ function MainPage_M({onLogout, user}) {
 			/>
 
 			<Floating objects={[
-				{id : 'home', image : home, callback : () => navigate('/'), img : true},
-				{id : 'history', image : historyImg, callback : () => navigate('/permit'), img : true},
-				{id : 'add', image : add, callback : () => navigate('/activity'), img : true},
+				{id : 'home', options : "home", image : home, callback : () => navigate('/'), img : true, active : home == homeA},
+				{id : 'permit', options : "permit", image : permit, callback : () => navigate('/permit'), img : true, active : permit == permitA},
+				{id : 'activity', options : "activity", image : activity, callback : () => navigate('/activity'), img : true, active : activity == activityA},
 			]}/>
 
 			<div className={showUser ? "userPane" : "hiddenPan"} ref={refUserDiv}>
@@ -153,7 +170,7 @@ function MainPage_M({onLogout, user}) {
 								?   <div 
 										onClick={() => {
 											markAllAsRead()
-											setShowNotifications(false)
+											setShowNotif(false)
 										}}
 									>
 										<p className="add"> mark all as read </p>
@@ -166,8 +183,9 @@ function MainPage_M({onLogout, user}) {
 									<NotifCard object={o}
 											   callback={() => {
 											   		navigate('/activity')
-											   		setShowNotifications(false)
+											   		setShowNotif(false)
 											   		markAsRead({id : o.notif_id})
+											   		setRefreshCount(c => c + 1)
 											   		follow(o)
 											   	}}/>
 									)))
@@ -177,7 +195,7 @@ function MainPage_M({onLogout, user}) {
 			</div>
 
 			<main className="page_slot">
-				<Outlet context={{user}}/>
+				<Outlet context={{user, followed, follow}}/>
 			</main>
 		</div>
 	)

@@ -114,6 +114,19 @@ exports.subordinates = async (req, res, next) => {
 	}
 };
 
+exports.listPendingAccount = async (req, res, next) => {
+	try {
+		const userId = req.user.id_;
+
+		const waiting = await user_service.listPendingAccount(userId)
+
+		res.json(waiting)
+
+	} catch (err) {
+		next(err)
+	}
+}
+
 /*===============================================
 			user notifications controller + seervice
 			//to do : separate them
@@ -130,6 +143,7 @@ exports.listNotifications = async (req, res, next) => {
       	message : true,
       	sender_id : true,
       	created_at : true,
+      	permit : true,
       },
       where: { user_id: userId, read_at : null },
       orderBy: { created_at: 'desc' },

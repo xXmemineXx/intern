@@ -7,14 +7,15 @@ const {createUserSchema, accountStatusSchema, accountSearch, accountLog} = requi
 
 router.get('/', users.list)
 
-
 router.get('/me', auth, users.me)
 
 router.get('/subordinates', auth, users.subordinates)
 
-router.post('/services/', auth, users.sameService)
-
 router.get('/services', users.listServices)
+
+router.post('/listValidation', auth, users.listPendingAccount)
+
+router.post('/services/', auth, users.sameService)
 
 router.post('/login', validate(accountLog), users.log)
 

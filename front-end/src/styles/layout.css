@@ -83,6 +83,7 @@
 }
 
 .notification {
+	display: none;
 	background-color: grey;
 	position: absolute;
 	padding: 15px;
@@ -103,11 +104,16 @@
 }
 
 .showBar {
+	display: block;
 	z-index: 5;
 	opacity: 1;
 	transition: 0.5s;
 	height: fit-content;
 	align-items: center;
+}
+
+.user {
+	display: flex;
 }
 
 .showBar img  {
@@ -155,6 +161,53 @@
 	align-items: center;
 	justify-items: center;
 	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+.close {
+	transition: 0.3s;
+	position: absolute;
+	left: 10px;
+	top: 10px;
+	border-radius: 40px;
+	cursor: pointer;
+	border: 1px solid black;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+.close:hover {
+	background-color: red;
+	color: white;
+	transition: 0.3s;
+}
+
+.close p {
+	padding: 0px;
+	margin: 0px;
+	height: 40px;
+	width: 40px;
+	text-align: center;
+	align-content: center;
+}
+
+.remove {
+	position: absolute;
+	align-items: center;
+	right: 10px;
+	top: 10px;
+	display: flex;
+	padding: 0px;
+}
+
+.remove p {
+	margin: 0px;
+	margin-right: 5px;
+	padding: 0px;
+}
+
+.remove img {
+	height: 40px;
+	width: 40px;
+	margin: 0px;
 }
 
 @media(max-width: 767px) {

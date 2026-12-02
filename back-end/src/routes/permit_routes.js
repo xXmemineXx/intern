@@ -1,7 +1,8 @@
 const router = require('express').Router()
 const permit = require('../controllers/permit_controller')
 const validate = require('../middlewares/validate')
+const auth = require('../middlewares/auth')
 
-router.get('/:id', permit.list)
+router.get('/pending', auth, permit.list)
 
 module.exports = router

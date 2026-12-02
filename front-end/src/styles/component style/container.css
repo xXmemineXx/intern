@@ -19,6 +19,7 @@
 
 .boxedLayout .card {
 	margin: 15px;
+	transition: 0.3s;
 }
 
 .labelTag {
@@ -37,4 +38,34 @@
 
 .Fcontainer:has(.boxedLayout) .labelTag img {
 	transform: rotateZ(180deg);
+}
+
+
+.Fcontainer .add:hover {
+	background-color: lightgray;
+}
+
+.containerHead {
+	display: flex;
+	align-items: center;
+	text-align: center;
+}
+
+.optionFilter {
+	transition: 0.4s;
+	background-color: gray;
+	margin-inline: 10px;
+	border-radius: 5px;
+	border: 1px solid black;
+	cursor: pointer;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+.optionFilter p {
+	margin: 5px;
+}
+
+.activeOption {
+	transition: 0.4s;
+	background-color: lightgray;
 }
