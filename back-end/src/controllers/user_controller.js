@@ -1,5 +1,6 @@
 const user_service = require('../services/users_services')
 const prisma = require('../prisma')
+const mail_service = require('../services/mail_service')
 
 const jwt = require('jsonwebtoken')
 const bcrypt = require('bcrypt')
@@ -122,6 +123,42 @@ exports.listPendingAccount = async (req, res, next) => {
 
 		res.json(waiting)
 
+	} catch (err) {
+		next(err)
+	}
+}
+
+exports.myInfos = async (req, res, next) => {
+	try {
+		const userId = req.user.id_
+		const me = await user_service.informations(userId)
+		res.json(me)
+	} catch (err) {
+		next(err)
+	}
+}
+
+exports.forgotPSWD = async (req, res, next) => {
+	try {
+		if (!req.body.mail) { res.json({error : "no email sent"}) }
+
+		const user = user_service.getMail(req.body.mail)
+
+		if (!user) {res.json({error : "user not found"})}
+
+		const {mail} = req.body
+		mail_service.notify(mail)
+	} catch (err) {
+		next(err)
+	}
+}
+
+exports.verifyMail = async (req, res, next) => {
+	try {
+		const {email} = req.body
+		if (!mail_service.verify(email, req.body.code)) {
+		  return res.status(400).json({ error: "Invalid or expired code" });
+		}
 	} catch (err) {
 		next(err)
 	}

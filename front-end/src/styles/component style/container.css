@@ -1,20 +1,21 @@
 .HLayout {
 	position: relative;
 	overflow-x: auto;
-	overflow-y: hidden;
+	overflow-y: auto;
 	white-space: nowrap;
 	padding: 10px;
 	display: flex;
-	background-color: lightgrey;
+	background-color: var(--bar);
 	transition: 0.5s;
 }
 
 .boxedLayout {
 	padding: 10px;
-	background-color: lightgray;
+	background-color: var(--bar);
 	transition: 0.2s;
 	display: block;
 	justify-items: center;
+	overflow-x: auto;
 }
 
 .boxedLayout .card {
@@ -42,7 +43,7 @@
 
 
 .Fcontainer .add:hover {
-	background-color: lightgray;
+	background-color: var(--bar);
 }
 
 .containerHead {
@@ -51,14 +52,25 @@
 	text-align: center;
 }
 
+.containerHead img {
+	cursor: pointer;
+}
+
 .optionFilter {
 	transition: 0.4s;
-	background-color: gray;
+	background-color: var(--bar);
 	margin-inline: 10px;
 	border-radius: 5px;
 	border: 1px solid black;
 	cursor: pointer;
 	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+.optionFilter:hover {
+	transform: scale(1.1);
+	background-color: var(--grave);
+	color: white;
+	box-shadow: 0 4px 8px 0 var(--grave), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
 .optionFilter p {
@@ -67,5 +79,8 @@
 
 .activeOption {
 	transition: 0.4s;
-	background-color: lightgray;
+	background-color: var(--acc);
+	color: white;
+	transform: scale(1.1);
+	box-shadow: 0 4px 8px 0 var(--grave), 0 6px 20px 0 var(--acc);
 }

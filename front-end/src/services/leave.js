@@ -100,3 +100,15 @@ export async function pendingPermits(data) {
 	const res = await api.get('/permit/waiting', data)
 	return res.data
 }
+
+export async function getFiles(data) {
+	if (!localStorage.getItem('token')) return
+	const res = await api.post('/permit/files', data)
+	return res.data
+}
+
+export async function submitPermit(data) {
+	if (!localStorage.getItem('token')) return
+		const res = await api.post('/permit/submit', data)
+	return res.data
+}

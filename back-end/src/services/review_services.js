@@ -20,6 +20,19 @@ exports.listPending = async (id) => {
 						leave_duration : true,
 						permit_status : true,
 						permit_type : true,
+						account : {
+							select : {
+								name_ : true,
+								firstname_ : true,
+								regime_ : true,
+								poste : true,
+								services : {
+									select : {
+										service_initials : true,
+									},
+								},
+							},
+						},
 					},
 				},
 				permit_id : true,

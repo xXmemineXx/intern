@@ -18,6 +18,8 @@ import activityA from '@/assets/activityActive.png'
 import permitI from '@/assets/permit.png'
 import permitA from '@/assets/permitActive.png'
 
+import logo from '@/assets/MFAlogo.jpeg'
+
 import account from '@/assets/user.png'
 import notification from '@/assets/bell.png'
 import unread from '@/assets/notification.png'
@@ -225,8 +227,11 @@ function Log({onLogin}) {
 					
 			<div className="present">
 				<h1> welcome </h1>
-				<h2> log in to continue </h2>
 				<h2> {login ? "sign up" : "sign in"} </h2>
+				<div className="logLogo">
+					<img src={logo}/>
+				</div>
+				<p> connection restricted </p>
 			</div>
 
 			<div className={request ? "glass" : "default"}>

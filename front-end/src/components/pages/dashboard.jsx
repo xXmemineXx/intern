@@ -95,7 +95,7 @@ export default function Dashboard() {
 					<p> X </p>
 				</div>
 				{popup
-					? <div>
+					? <div className="focusedContent">
 						<p> {popup.id_} </p>
 						<p> name : {popup.name_}</p>
 						<p> firstname : {popup.firstname_}</p>

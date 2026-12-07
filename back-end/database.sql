@@ -1,31 +1,261 @@
---
--- PostgreSQL database dump
---
+-- =====================================================================
+--  Leave-permit database
+--  Order: 0) reset  1) tables  2) functions  3) triggers
+--  Run with:  psql -U your_user -d your_database -f schema.sql
+-- =====================================================================
 
-\restrict sTDcH8EkUfv3xQxSYmaE7bvMgBTfwS9oQcZ8EqND91n8VtLAGJhosB4OmzWd5UJ
 
--- Dumped from database version 18.6
--- Dumped by pg_dump version 18.6
+-- =====================================================================
+-- 0. RESET (drops everything this script creates)
+-- =====================================================================
 
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
+-- Dropping the tables also drops their triggers, indexes and sequences
+DROP TABLE IF EXISTS notification     CASCADE;
+DROP TABLE IF EXISTS permit_documents CASCADE;
+DROP TABLE IF EXISTS review           CASCADE;
+DROP TABLE IF EXISTS permit           CASCADE;
+DROP TABLE IF EXISTS requests         CASCADE;
+DROP TABLE IF EXISTS users            CASCADE;
+DROP TABLE IF EXISTS permit_type      CASCADE;
+DROP TABLE IF EXISTS services         CASCADE;
 
---
--- Name: apply_request(); Type: FUNCTION; Schema: public; Owner: -
---
+DROP FUNCTION IF EXISTS get_subordinate_requests(varchar, varchar) CASCADE;
+DROP FUNCTION IF EXISTS get_subordinates(varchar)                  CASCADE;
+DROP FUNCTION IF EXISTS apply_request()         CASCADE;
+DROP FUNCTION IF EXISTS can_leave()             CASCADE;
+DROP FUNCTION IF EXISTS deduct_balance()        CASCADE;
+DROP FUNCTION IF EXISTS guard_user_insert()     CASCADE;
+DROP FUNCTION IF EXISTS lock_data()             CASCADE;
+DROP FUNCTION IF EXISTS lock_request()          CASCADE;
+DROP FUNCTION IF EXISTS notify_applicant()      CASCADE;
+DROP FUNCTION IF EXISTS notify_reviewer()       CASCADE;
+DROP FUNCTION IF EXISTS notify_superior()       CASCADE;
+DROP FUNCTION IF EXISTS report()                CASCADE;
+DROP FUNCTION IF EXISTS set_default_balance()   CASCADE;
+DROP FUNCTION IF EXISTS validate_request()      CASCADE;
+DROP FUNCTION IF EXISTS wait_review()           CASCADE;
 
-CREATE FUNCTION public.apply_request() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
+
+-- =====================================================================
+-- 1. TABLES
+-- =====================================================================
+
+CREATE TABLE services (
+    service_id       SERIAL PRIMARY KEY,
+    service_initials VARCHAR(30) NOT NULL UNIQUE,
+    description      TEXT DEFAULT ''
+);
+
+CREATE TABLE permit_type (
+    type_id   SERIAL PRIMARY KEY,
+    type_name VARCHAR(20) NOT NULL UNIQUE,
+    min_day   INTEGER NOT NULL,
+    max_day   INTEGER
+);
+
+CREATE TABLE users (
+    id_              VARCHAR(20)  PRIMARY KEY,
+    password_hash    VARCHAR(255) NOT NULL,
+    name_            VARCHAR(20)  NOT NULL,
+    firstname_       VARCHAR(30)  DEFAULT NULL,
+    phone_           VARCHAR(13)  NOT NULL,
+    mail_            VARCHAR(40)  DEFAULT '' UNIQUE,
+    regime_          VARCHAR(10)  DEFAULT 'civil',
+    service          INTEGER      NOT NULL REFERENCES services(service_id),
+    poste            VARCHAR(20)  NOT NULL,
+    decisional_power BOOLEAN      DEFAULT FALSE,
+    superior_id      VARCHAR(20)  DEFAULT NULL REFERENCES users(id_),
+    account_role     VARCHAR(20)  DEFAULT 'worker',
+    account_status   VARCHAR(15)  DEFAULT 'validated',
+    balance          JSONB,
+
+    CONSTRAINT check_regime CHECK (regime_ IN ('civil', 'military')),
+    CONSTRAINT check_role   CHECK (account_role IN ('worker', 'admin', 'rh')),
+    CONSTRAINT check_status CHECK (account_status IN ('blocked', 'validated')),
+    CONSTRAINT is_superior  CHECK (NOT (decisional_power = FALSE AND superior_id IS NULL))
+);
+
+CREATE TABLE permit (
+    permit_id      SERIAL PRIMARY KEY,
+    submit_date    TIMESTAMPTZ NOT NULL DEFAULT CURRENT_DATE,
+    special_permit BOOLEAN     NOT NULL DEFAULT FALSE,
+    permit_type    INTEGER     NOT NULL REFERENCES permit_type(type_id),
+    leave_start    DATE        NOT NULL,
+    leave_duration INTEGER     NOT NULL,
+    account_id     VARCHAR(20) NOT NULL REFERENCES users(id_),
+    permit_status  VARCHAR(10) NOT NULL DEFAULT 'waiting',
+
+    CONSTRAINT valid_status CHECK (permit_status IN ('accordee', 'refusee', 'waiting'))
+);
+
+CREATE TABLE review (
+    review_id SERIAL PRIMARY KEY,
+    permit_id INTEGER     NOT NULL REFERENCES permit(permit_id),
+    reviewer  VARCHAR(20) NOT NULL REFERENCES users(id_),
+    motif     TEXT        DEFAULT '',
+    status    VARCHAR(15) NOT NULL DEFAULT 'waiting',
+
+    CONSTRAINT valid_status CHECK (status IN ('positif', 'negatif', 'waiting'))
+);
+
+CREATE TABLE permit_documents (
+    document_id   SERIAL PRIMARY KEY,
+    permit        INTEGER      NOT NULL REFERENCES permit(permit_id),
+    document_name VARCHAR(50)  DEFAULT '',
+    storage_path  VARCHAR(200) NOT NULL
+);
+
+CREATE TABLE notification (
+    notif_id   SERIAL PRIMARY KEY,
+    user_id    VARCHAR(20) NOT NULL REFERENCES users(id_),
+    sender_id  VARCHAR(20),
+    notif_type VARCHAR(30) NOT NULL,
+    permit     INTEGER REFERENCES permit(permit_id),
+    message    TEXT DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    read_at    TIMESTAMPTZ
+);
+
+CREATE INDEX idx_notif_unread ON notification (user_id) WHERE read_at IS NULL;
+
+CREATE TABLE requests (
+    request_id  SERIAL PRIMARY KEY,
+    req_type    VARCHAR(20) NOT NULL,
+    req_content JSONB       NOT NULL,
+    submit_date DATE        NOT NULL DEFAULT CURRENT_DATE,
+    status      VARCHAR(15) NOT NULL DEFAULT 'waiting',
+
+    CONSTRAINT valid_status CHECK (status IN ('waiting', 'approved', 'declined')),
+    CONSTRAINT valid_type   CHECK (req_type IN ('create_user', 'update_user', 'block_user', 'unblock_user'))
+);
+
+
+-- =====================================================================
+-- 2. FUNCTIONS
+-- =====================================================================
+
+-- ---------- users ----------
+
+-- Gives a new user a default leave balance (30 days civil / 45 military)
+CREATE FUNCTION set_default_balance() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.balance IS NULL THEN
+    NEW.balance := jsonb_build_object(
+      extract(year FROM now())::int::text,
+      CASE WHEN NEW.regime_ = 'civil' THEN 30 ELSE 45 END
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- Accounts can only be created through an approved request
+-- (the very first account is allowed, so you can bootstrap an admin)
+CREATE FUNCTION guard_user_insert() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF COALESCE(current_setting('app.approving_request', true), 'off') = 'on' THEN
+    RETURN NEW;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM users) THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'accounts can only be created through an approved request';
+END;
+$$;
+
+-- ---------- requests ----------
+
+-- Checks a request before it is stored
+CREATE FUNCTION validate_request() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_id text := NEW.req_content->>'id_';
+  f    text;
+BEGIN
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'request content must contain "id_"';
+  END IF;
+
+  -- the service is an id referencing services(service_id)
+  IF NEW.req_type IN ('create_user', 'update_user')
+     AND NEW.req_content->>'service' IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM services
+                    WHERE service_id = (NEW.req_content->>'service')::integer) THEN
+      RAISE EXCEPTION 'service % does not exist', NEW.req_content->>'service';
+    END IF;
+  END IF;
+
+  IF NEW.req_type = 'create_user' THEN
+    FOREACH f IN ARRAY ARRAY['password_hash', 'name_', 'phone_', 'service', 'poste'] LOOP
+      IF NEW.req_content->>f IS NULL THEN
+        RAISE EXCEPTION 'account creation request is missing "%"', f;
+      END IF;
+    END LOOP;
+
+    IF EXISTS (SELECT 1 FROM users WHERE id_ = v_id) THEN
+      RAISE EXCEPTION 'user % already exists', v_id;
+    END IF;
+    IF EXISTS (SELECT 1 FROM requests
+                WHERE req_type = 'create_user'
+                  AND status = 'waiting'
+                  AND req_content->>'id_' = v_id) THEN
+      RAISE EXCEPTION 'a creation request for % is already waiting', v_id;
+    END IF;
+  ELSE
+    IF NOT EXISTS (SELECT 1 FROM users WHERE id_ = v_id) THEN
+      RAISE EXCEPTION 'user % not found', v_id;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- Notifies the declared superior when a new account request lists them
+CREATE FUNCTION notify_superior() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_superior text := NEW.req_content->>'superior_id';
+BEGIN
+  -- only notify if a superior was declared AND is already registered
+  IF v_superior IS NOT NULL
+     AND EXISTS (SELECT 1 FROM users WHERE id_ = v_superior) THEN
+    INSERT INTO notification(user_id, notif_type, message, sender_id)
+    VALUES (
+      v_superior,
+      'account_request',
+      'A new account request for ' || (NEW.req_content->>'id_') || ' lists you as superior',
+      (NEW.req_content->>'id_')
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- A processed request can no longer be modified (only its status may change once)
+CREATE FUNCTION lock_request() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.status <> 'waiting' THEN
+    RAISE EXCEPTION 'request already processed';
+  END IF;
+
+  IF OLD.request_id  IS DISTINCT FROM NEW.request_id
+  OR OLD.req_type    IS DISTINCT FROM NEW.req_type
+  OR OLD.req_content IS DISTINCT FROM NEW.req_content
+  OR OLD.submit_date IS DISTINCT FROM NEW.submit_date THEN
+    RAISE EXCEPTION 'attempt to change a read-only field';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- Executes an approved request (create / update / block / unblock a user)
+CREATE FUNCTION apply_request() RETURNS trigger
+LANGUAGE plpgsql AS $$
 DECLARE
   r jsonb := NEW.req_content;
 BEGIN
@@ -82,14 +312,11 @@ BEGIN
 END;
 $$;
 
+-- ---------- permit ----------
 
---
--- Name: can_leave(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.can_leave() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
+-- Refuses a permit that exceeds the yearly allowance (30 civil / 45 military)
+CREATE FUNCTION can_leave() RETURNS trigger
+LANGUAGE plpgsql AS $$
 DECLARE
   v_limit int;
   v_taken int;
@@ -117,14 +344,44 @@ BEGIN
 END;
 $$;
 
+-- Creates the first review for the applicant's superior when a permit is submitted
+CREATE FUNCTION wait_review() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_superior varchar(20);
+BEGIN
+  SELECT superior_id INTO v_superior FROM users WHERE id_ = NEW.account_id;
+  IF v_superior IS NOT NULL THEN
+    INSERT INTO review(permit_id, reviewer) VALUES (NEW.permit_id, v_superior);
+  END IF;
+  RETURN NEW;
+END;
+$$;
 
---
--- Name: deduct_balance(); Type: FUNCTION; Schema: public; Owner: -
---
+-- Prevents overturning a decision or editing read-only fields of a permit
+CREATE FUNCTION lock_data() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.permit_status IN ('accordee', 'refusee') AND OLD.permit_status <> NEW.permit_status THEN
+    RAISE EXCEPTION 'cannot overturn a decision on a permit';
+  END IF;
 
-CREATE FUNCTION public.deduct_balance() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
+  IF OLD.permit_id      IS DISTINCT FROM NEW.permit_id
+  OR OLD.submit_date    IS DISTINCT FROM NEW.submit_date
+  OR OLD.special_permit IS DISTINCT FROM NEW.special_permit
+  OR OLD.permit_type    IS DISTINCT FROM NEW.permit_type
+  OR OLD.leave_start    IS DISTINCT FROM NEW.leave_start
+  OR OLD.leave_duration IS DISTINCT FROM NEW.leave_duration
+  OR OLD.account_id     IS DISTINCT FROM NEW.account_id THEN
+    RAISE EXCEPTION 'attempt to change a read-only field';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- Takes the granted days out of the user's balance, oldest year first
+CREATE FUNCTION deduct_balance() RETURNS trigger
+LANGUAGE plpgsql AS $$
 DECLARE
   v_balance   jsonb;
   v_year      text;
@@ -161,14 +418,107 @@ BEGIN
 END;
 $$;
 
+-- Notifies the applicant once their permit is accepted or refused
+CREATE FUNCTION notify_applicant() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO notification(user_id, sender_id, notif_type, permit, message)
+  VALUES (
+    NEW.account_id,
+    (SELECT reviewer FROM review
+      WHERE permit_id = NEW.permit_id
+        AND status IN ('positif', 'negatif')
+      ORDER BY review_id DESC
+      LIMIT 1),
+    'permit_' || NEW.permit_status,
+    NEW.permit_id,
+    'Your permit was ' || NEW.permit_status
+  );
+  RETURN NEW;
+END;
+$$;
 
---
--- Name: get_subordinates(character varying); Type: FUNCTION; Schema: public; Owner: -
---
+-- ---------- review ----------
 
-CREATE FUNCTION public.get_subordinates(p_id character varying) RETURNS TABLE(id_ character varying, name_ character varying, firstname_ character varying, regime_ character varying, account_role character varying, service character varying, poste character varying, superior_id character varying, depth integer)
-    LANGUAGE sql STABLE
-    AS $$
+-- Notifies a reviewer that a permit is waiting for them
+CREATE FUNCTION notify_reviewer() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO notification(user_id, sender_id, notif_type, permit, message)
+  VALUES (
+    NEW.reviewer,
+    (SELECT account_id FROM permit WHERE permit_id = NEW.permit_id),
+    'review_request',
+    NEW.permit_id,
+    'A permit is waiting for your review'
+  );
+  RETURN NEW;
+END;
+$$;
+
+-- Handles a reviewer's decision: final answer if they have decisional power,
+-- otherwise forwards the permit to their own superior
+CREATE FUNCTION report() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_power    boolean;
+  v_superior varchar(20);
+BEGIN
+  IF NEW.review_id <> OLD.review_id
+  OR NEW.permit_id <> OLD.permit_id
+  OR NEW.reviewer  <> OLD.reviewer THEN
+    RAISE EXCEPTION 'attempt to change read-only fields';
+  END IF;
+
+  -- already decided: nothing may change, and nothing is forwarded twice
+  IF OLD.status IN ('positif', 'negatif') THEN
+    IF NEW.status <> OLD.status THEN
+      RAISE EXCEPTION 'cannot change decision';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.status NOT IN ('positif', 'negatif') THEN
+    RAISE EXCEPTION 'invalid status was set';
+  END IF;
+
+  SELECT decisional_power, superior_id INTO v_power, v_superior
+    FROM users WHERE id_ = OLD.reviewer;
+
+  IF v_power THEN
+    UPDATE permit
+       SET permit_status = CASE NEW.status WHEN 'positif' THEN 'accordee' ELSE 'refusee' END
+     WHERE permit_id = OLD.permit_id;
+  ELSE
+    INSERT INTO review(permit_id, reviewer) VALUES (OLD.permit_id, v_superior);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- ---------- query helpers ----------
+
+-- Requests concerning the direct subordinates of p_superior (optionally filtered by status)
+CREATE FUNCTION get_subordinate_requests(p_superior varchar, p_status varchar DEFAULT NULL)
+RETURNS SETOF requests
+LANGUAGE sql STABLE AS $$
+  SELECT r.*
+  FROM requests r
+  LEFT JOIN users u ON u.id_ = r.req_content->>'id_'
+  WHERE (CASE WHEN r.req_type = 'create_user'
+              THEN r.req_content->>'superior_id'
+              ELSE u.superior_id
+         END) = p_superior
+    AND (p_status IS NULL OR r.status = p_status)
+  ORDER BY r.submit_date DESC, r.request_id DESC;
+$$;
+
+-- All direct and indirect subordinates of p_id, with their depth in the hierarchy
+CREATE FUNCTION get_subordinates(p_id varchar)
+RETURNS TABLE(id_ varchar, name_ varchar, firstname_ varchar, regime_ varchar,
+              account_role varchar, service varchar, poste varchar,
+              superior_id varchar, depth integer)
+LANGUAGE sql STABLE AS $$
   WITH RECURSIVE sub AS (
     SELECT u.id_, u.name_, u.firstname_, u.regime_, u.account_role,
            u.service, u.poste, u.superior_id,
@@ -196,849 +546,68 @@ CREATE FUNCTION public.get_subordinates(p_id character varying) RETURNS TABLE(id
 $$;
 
 
---
--- Name: guard_user_insert(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_user_insert() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF COALESCE(current_setting('app.approving_request', true), 'off') = 'on' THEN
-    RETURN NEW;
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM users) THEN
-    RETURN NEW;
-  END IF;
-
-  RAISE EXCEPTION 'accounts can only be created through an approved request';
-END;
-$$;
-
-
---
--- Name: lock_data(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.lock_data() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF OLD.permit_status IN ('accordee', 'refusee') AND OLD.permit_status <> NEW.permit_status THEN
-    RAISE EXCEPTION 'cannot overturn a decision on a permit';
-  END IF;
-
-  IF OLD.permit_id      IS DISTINCT FROM NEW.permit_id
-  OR OLD.submit_date    IS DISTINCT FROM NEW.submit_date
-  OR OLD.special_permit IS DISTINCT FROM NEW.special_permit
-  OR OLD.permit_type    IS DISTINCT FROM NEW.permit_type
-  OR OLD.leave_start    IS DISTINCT FROM NEW.leave_start
-  OR OLD.leave_duration IS DISTINCT FROM NEW.leave_duration
-  OR OLD.account_id     IS DISTINCT FROM NEW.account_id THEN
-    RAISE EXCEPTION 'attempt to change a read-only field';
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-
---
--- Name: lock_request(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.lock_request() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF OLD.status <> 'waiting' THEN
-    RAISE EXCEPTION 'request already processed';
-  END IF;
-
-  IF OLD.request_id  IS DISTINCT FROM NEW.request_id
-  OR OLD.req_type    IS DISTINCT FROM NEW.req_type
-  OR OLD.req_content IS DISTINCT FROM NEW.req_content
-  OR OLD.submit_date IS DISTINCT FROM NEW.submit_date THEN
-    RAISE EXCEPTION 'attempt to change a read-only field';
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-
---
--- Name: notify_applicant(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.notify_applicant() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  INSERT INTO notification(user_id, sender_id, notif_type, permit, message)
-  VALUES (
-    NEW.account_id,
-    (SELECT reviewer FROM review
-      WHERE permit = NEW.permit_id
-        AND status IN ('positif', 'negatif')
-      ORDER BY review_id DESC
-      LIMIT 1),
-    'permit_' || NEW.permit_status,
-    NEW.permit_id,
-    'Your permit was ' || NEW.permit_status
-  );
-  RETURN NEW;
-END;
-$$;
-
-
---
--- Name: notify_reviewer(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.notify_reviewer() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  INSERT INTO notification(user_id, sender_id, notif_type, permit, message)
-  VALUES (
-    NEW.reviewer,
-    (SELECT account_id FROM permit WHERE permit_id = NEW.permit),
-    'review_request',
-    NEW.permit,
-    'A permit is waiting for your review'
-  );
-  RETURN NEW;
-END;
-$$;
-
-
---
--- Name: notify_superior(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.notify_superior() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-  v_superior text := NEW.req_content->>'superior_id';
-BEGIN
-  -- only notify if a superior was declared AND is already registered
-  IF v_superior IS NOT NULL
-     AND EXISTS (SELECT 1 FROM users WHERE id_ = v_superior) THEN
-    INSERT INTO notification(user_id, notif_type, message, sender_id)
-    VALUES (
-      v_superior,
-      'account_request',
-      'A new account request for ' || (NEW.req_content->>'id_') || ' lists you as superior',
-      (NEW.req_content->>'id_')
-    );
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-
---
--- Name: report(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.report() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-  v_power    boolean;
-  v_superior varchar(20);
-BEGIN
-  IF NEW.review_id <> OLD.review_id
-  OR NEW.permit    <> OLD.permit
-  OR NEW.reviewer  <> OLD.reviewer THEN
-    RAISE EXCEPTION 'attempt to change read-only fields';
-  END IF;
-
-  -- already decided: nothing may change, and nothing is forwarded twice
-  IF OLD.status IN ('positif', 'negatif') THEN
-    IF NEW.status <> OLD.status THEN
-      RAISE EXCEPTION 'cannot change decision';
-    END IF;
-    RETURN NEW;
-  END IF;
-
-  IF NEW.status NOT IN ('positif', 'negatif') THEN
-    RAISE EXCEPTION 'invalid status was set';
-  END IF;
-
-  SELECT decisional_power, superior_id INTO v_power, v_superior
-    FROM users WHERE id_ = OLD.reviewer;
-
-  IF v_power THEN
-    UPDATE permit
-       SET permit_status = CASE NEW.status WHEN 'positif' THEN 'accordee' ELSE 'refusee' END
-     WHERE permit_id = OLD.permit;
-  ELSE
-    INSERT INTO review(permit, reviewer) VALUES (OLD.permit, v_superior);
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-
---
--- Name: set_default_balance(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.set_default_balance() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF NEW.balance IS NULL THEN
-    NEW.balance := jsonb_build_object(
-      extract(year FROM now())::int::text,
-      CASE WHEN NEW.regime_ = 'civil' THEN 30 ELSE 45 END
-    );
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-
---
--- Name: validate_request(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.validate_request() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-  v_id text := NEW.req_content->>'id_';
-  f    text;
-BEGIN
-  IF v_id IS NULL THEN
-    RAISE EXCEPTION 'request content must contain "id_"';
-  END IF;
-
-  -- the service is now an id referencing services(service_id)
-  IF NEW.req_type IN ('create_user', 'update_user')
-     AND NEW.req_content->>'service' IS NOT NULL THEN
-    IF NOT EXISTS (SELECT 1 FROM services
-                    WHERE service_id = (NEW.req_content->>'service')::integer) THEN
-      RAISE EXCEPTION 'service % does not exist', NEW.req_content->>'service';
-    END IF;
-  END IF;
-
-  IF NEW.req_type = 'create_user' THEN
-    FOREACH f IN ARRAY ARRAY['password_hash', 'name_', 'phone_', 'service', 'poste'] LOOP
-      IF NEW.req_content->>f IS NULL THEN
-        RAISE EXCEPTION 'account creation request is missing "%"', f;
-      END IF;
-    END LOOP;
-
-    IF EXISTS (SELECT 1 FROM users WHERE id_ = v_id) THEN
-      RAISE EXCEPTION 'user % already exists', v_id;
-    END IF;
-    IF EXISTS (SELECT 1 FROM requests
-                WHERE req_type = 'create_user'
-                  AND status = 'waiting'
-                  AND req_content->>'id_' = v_id) THEN
-      RAISE EXCEPTION 'a creation request for % is already waiting', v_id;
-    END IF;
-  ELSE
-    IF NOT EXISTS (SELECT 1 FROM users WHERE id_ = v_id) THEN
-      RAISE EXCEPTION 'user % not found', v_id;
-    END IF;
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-
---
--- Name: wait_review(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.wait_review() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-  v_superior varchar(20);
-BEGIN
-  SELECT superior_id INTO v_superior FROM users WHERE id_ = NEW.account_id;
-  IF v_superior IS NOT NULL THEN
-    INSERT INTO review(permit, reviewer) VALUES (NEW.permit_id, v_superior);
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: notification; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.notification (
-    notif_id integer NOT NULL,
-    user_id character varying(20) NOT NULL,
-    sender_id character varying(20),
-    notif_type character varying(30) NOT NULL,
-    permit integer,
-    message text DEFAULT ''::text,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    read_at timestamp with time zone
-);
-
-
---
--- Name: notification_notif_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.notification_notif_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: notification_notif_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.notification_notif_id_seq OWNED BY public.notification.notif_id;
-
-
---
--- Name: permit; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.permit (
-    permit_id integer NOT NULL,
-    submit_date date DEFAULT CURRENT_DATE NOT NULL,
-    special_permit boolean DEFAULT false NOT NULL,
-    permit_type integer NOT NULL,
-    leave_start date NOT NULL,
-    leave_duration integer NOT NULL,
-    account_id character varying(20) NOT NULL,
-    permit_status character varying(10) DEFAULT 'waiting'::character varying NOT NULL,
-    CONSTRAINT valid_status CHECK (((permit_status)::text = ANY ((ARRAY['accordee'::character varying, 'refusee'::character varying, 'waiting'::character varying])::text[])))
-);
-
-
---
--- Name: permit_documents; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.permit_documents (
-    document_id integer NOT NULL,
-    permit integer NOT NULL,
-    document_name character varying(50) DEFAULT ''::character varying,
-    storage_path character varying(200) NOT NULL
-);
-
-
---
--- Name: permit_documents_document_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.permit_documents_document_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: permit_documents_document_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.permit_documents_document_id_seq OWNED BY public.permit_documents.document_id;
-
-
---
--- Name: permit_permit_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.permit_permit_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: permit_permit_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.permit_permit_id_seq OWNED BY public.permit.permit_id;
-
-
---
--- Name: permit_type; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.permit_type (
-    type_id integer NOT NULL,
-    type_name character varying(20) NOT NULL,
-    min_day integer NOT NULL,
-    max_day integer
-);
-
-
---
--- Name: permit_type_type_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.permit_type_type_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: permit_type_type_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.permit_type_type_id_seq OWNED BY public.permit_type.type_id;
-
-
---
--- Name: requests; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.requests (
-    request_id integer NOT NULL,
-    req_type character varying(20) NOT NULL,
-    req_content jsonb NOT NULL,
-    submit_date date DEFAULT CURRENT_DATE NOT NULL,
-    status character varying(15) DEFAULT 'waiting'::character varying NOT NULL,
-    CONSTRAINT valid_status CHECK (((status)::text = ANY ((ARRAY['waiting'::character varying, 'approved'::character varying, 'declined'::character varying])::text[]))),
-    CONSTRAINT valid_type CHECK (((req_type)::text = ANY ((ARRAY['create_user'::character varying, 'update_user'::character varying, 'block_user'::character varying, 'unblock_user'::character varying])::text[])))
-);
-
-
---
--- Name: requests_request_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.requests_request_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: requests_request_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.requests_request_id_seq OWNED BY public.requests.request_id;
-
-
---
--- Name: review; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.review (
-    review_id integer NOT NULL,
-    permit integer NOT NULL,
-    reviewer character varying(20) NOT NULL,
-    motif text DEFAULT ''::text,
-    status character varying(15) DEFAULT 'waiting'::character varying NOT NULL,
-    CONSTRAINT valid_status CHECK (((status)::text = ANY ((ARRAY['positif'::character varying, 'negatif'::character varying, 'waiting'::character varying])::text[])))
-);
-
-
---
--- Name: review_review_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.review_review_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: review_review_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.review_review_id_seq OWNED BY public.review.review_id;
-
-
---
--- Name: services; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.services (
-    service_id integer NOT NULL,
-    service_initials character varying(30) NOT NULL,
-    description text DEFAULT ''::text
-);
-
-
---
--- Name: services_service_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.services_service_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: services_service_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.services_service_id_seq OWNED BY public.services.service_id;
-
-
---
--- Name: users; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.users (
-    id_ character varying(20) NOT NULL,
-    password_hash character varying(255) NOT NULL,
-    name_ character varying(20) NOT NULL,
-    firstname_ character varying(30) DEFAULT NULL::character varying,
-    phone_ character varying(13) NOT NULL,
-    mail_ character varying(40) DEFAULT ''::character varying,
-    regime_ character varying(10) DEFAULT 'civil'::character varying,
-    service integer NOT NULL,
-    poste character varying(20) NOT NULL,
-    decisional_power boolean DEFAULT false,
-    superior_id character varying(20) DEFAULT NULL::character varying,
-    account_role character varying(20) DEFAULT 'worker'::character varying,
-    account_status character varying(15) DEFAULT 'validated'::character varying,
-    balance jsonb,
-    CONSTRAINT check_regime CHECK (((regime_)::text = ANY ((ARRAY['civil'::character varying, 'military'::character varying])::text[]))),
-    CONSTRAINT check_role CHECK (((account_role)::text = ANY ((ARRAY['worker'::character varying, 'admin'::character varying, 'rh'::character varying])::text[]))),
-    CONSTRAINT check_status CHECK (((account_status)::text = ANY ((ARRAY['blocked'::character varying, 'validated'::character varying])::text[]))),
-    CONSTRAINT is_superior CHECK ((NOT ((decisional_power = false) AND (superior_id IS NULL))))
-);
-
-
---
--- Name: notification notif_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.notification ALTER COLUMN notif_id SET DEFAULT nextval('public.notification_notif_id_seq'::regclass);
-
-
---
--- Name: permit permit_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit ALTER COLUMN permit_id SET DEFAULT nextval('public.permit_permit_id_seq'::regclass);
-
-
---
--- Name: permit_documents document_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit_documents ALTER COLUMN document_id SET DEFAULT nextval('public.permit_documents_document_id_seq'::regclass);
-
-
---
--- Name: permit_type type_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit_type ALTER COLUMN type_id SET DEFAULT nextval('public.permit_type_type_id_seq'::regclass);
-
-
---
--- Name: requests request_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.requests ALTER COLUMN request_id SET DEFAULT nextval('public.requests_request_id_seq'::regclass);
-
-
---
--- Name: review review_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.review ALTER COLUMN review_id SET DEFAULT nextval('public.review_review_id_seq'::regclass);
-
-
---
--- Name: services service_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.services ALTER COLUMN service_id SET DEFAULT nextval('public.services_service_id_seq'::regclass);
-
-
---
--- Name: notification notification_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.notification
-    ADD CONSTRAINT notification_pkey PRIMARY KEY (notif_id);
-
-
---
--- Name: permit_documents permit_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit_documents
-    ADD CONSTRAINT permit_documents_pkey PRIMARY KEY (document_id);
-
-
---
--- Name: permit permit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit
-    ADD CONSTRAINT permit_pkey PRIMARY KEY (permit_id);
-
-
---
--- Name: permit_type permit_type_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit_type
-    ADD CONSTRAINT permit_type_pkey PRIMARY KEY (type_id);
-
-
---
--- Name: permit_type permit_type_type_name_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit_type
-    ADD CONSTRAINT permit_type_type_name_key UNIQUE (type_name);
-
-
---
--- Name: requests requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.requests
-    ADD CONSTRAINT requests_pkey PRIMARY KEY (request_id);
-
-
---
--- Name: review review_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.review
-    ADD CONSTRAINT review_pkey PRIMARY KEY (review_id);
-
-
---
--- Name: services services_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.services
-    ADD CONSTRAINT services_pkey PRIMARY KEY (service_id);
-
-
---
--- Name: services services_service_initials_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.services
-    ADD CONSTRAINT services_service_initials_key UNIQUE (service_initials);
-
-
---
--- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.users
-    ADD CONSTRAINT users_pkey PRIMARY KEY (id_);
-
-
---
--- Name: idx_notif_unread; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_notif_unread ON public.notification USING btree (user_id) WHERE (read_at IS NULL);
-
-
---
--- Name: permit ask_permission; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER ask_permission AFTER INSERT ON public.permit FOR EACH ROW EXECUTE FUNCTION public.wait_review();
-
-
---
--- Name: permit block_changes; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER block_changes BEFORE UPDATE ON public.permit FOR EACH ROW EXECUTE FUNCTION public.lock_data();
-
-
---
--- Name: requests block_request_changes; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER block_request_changes BEFORE UPDATE ON public.requests FOR EACH ROW EXECUTE FUNCTION public.lock_request();
-
-
---
--- Name: permit check_duration; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER check_duration BEFORE INSERT ON public.permit FOR EACH ROW EXECUTE FUNCTION public.can_leave();
-
-
---
--- Name: requests check_request; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER check_request BEFORE INSERT ON public.requests FOR EACH ROW EXECUTE FUNCTION public.validate_request();
-
-
---
--- Name: users default_balance; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER default_balance BEFORE INSERT ON public.users FOR EACH ROW EXECUTE FUNCTION public.set_default_balance();
-
-
---
--- Name: requests notify_declared_superior; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER notify_declared_superior AFTER INSERT ON public.requests FOR EACH ROW WHEN (((new.req_type)::text = 'create_user'::text)) EXECUTE FUNCTION public.notify_superior();
-
-
---
--- Name: permit notify_on_decision; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER notify_on_decision AFTER UPDATE ON public.permit FOR EACH ROW WHEN ((((old.permit_status)::text = 'waiting'::text) AND ((new.permit_status)::text <> 'waiting'::text))) EXECUTE FUNCTION public.notify_applicant();
-
-
---
--- Name: review notify_on_review; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER notify_on_review AFTER INSERT ON public.review FOR EACH ROW EXECUTE FUNCTION public.notify_reviewer();
-
-
---
--- Name: users only_via_request; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER only_via_request BEFORE INSERT ON public.users FOR EACH ROW EXECUTE FUNCTION public.guard_user_insert();
-
-
---
--- Name: requests process_request; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER process_request AFTER UPDATE ON public.requests FOR EACH ROW WHEN ((((old.status)::text = 'waiting'::text) AND ((new.status)::text = 'approved'::text))) EXECUTE FUNCTION public.apply_request();
-
-
---
--- Name: permit refresh_balance; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER refresh_balance AFTER UPDATE ON public.permit FOR EACH ROW WHEN ((((old.permit_status)::text = 'waiting'::text) AND ((new.permit_status)::text = 'accordee'::text) AND (NOT new.special_permit))) EXECUTE FUNCTION public.deduct_balance();
-
-
---
--- Name: review report_permit; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER report_permit AFTER UPDATE ON public.review FOR EACH ROW EXECUTE FUNCTION public.report();
-
-
---
--- Name: notification notification_permit_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.notification
-    ADD CONSTRAINT notification_permit_fkey FOREIGN KEY (permit) REFERENCES public.permit(permit_id);
-
-
---
--- Name: notification notification_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.notification
-    ADD CONSTRAINT notification_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id_);
-
-
---
--- Name: permit permit_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit
-    ADD CONSTRAINT permit_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.users(id_);
-
-
---
--- Name: permit_documents permit_documents_permit_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit_documents
-    ADD CONSTRAINT permit_documents_permit_fkey FOREIGN KEY (permit) REFERENCES public.permit(permit_id);
-
-
---
--- Name: permit permit_permit_type_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permit
-    ADD CONSTRAINT permit_permit_type_fkey FOREIGN KEY (permit_type) REFERENCES public.permit_type(type_id);
-
-
---
--- Name: review review_permit_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.review
-    ADD CONSTRAINT review_permit_fkey FOREIGN KEY (permit) REFERENCES public.permit(permit_id);
-
-
---
--- Name: review review_reviewer_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.review
-    ADD CONSTRAINT review_reviewer_fkey FOREIGN KEY (reviewer) REFERENCES public.users(id_);
-
-
---
--- Name: users users_service_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.users
-    ADD CONSTRAINT users_service_fkey FOREIGN KEY (service) REFERENCES public.services(service_id);
-
-
---
--- Name: users users_superior_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.users
-    ADD CONSTRAINT users_superior_id_fkey FOREIGN KEY (superior_id) REFERENCES public.users(id_);
-
-
---
--- PostgreSQL database dump complete
---
-
-\unrestrict sTDcH8EkUfv3xQxSYmaE7bvMgBTfwS9oQcZ8EqND91n8VtLAGJhosB4OmzWd5UJ
-
+-- =====================================================================
+-- 3. TRIGGERS
+-- =====================================================================
+
+-- ---------- users ----------
+CREATE TRIGGER default_balance
+  BEFORE INSERT ON users
+  FOR EACH ROW EXECUTE FUNCTION set_default_balance();
+
+CREATE TRIGGER only_via_request
+  BEFORE INSERT ON users
+  FOR EACH ROW EXECUTE FUNCTION guard_user_insert();
+
+-- ---------- requests ----------
+CREATE TRIGGER check_request
+  BEFORE INSERT ON requests
+  FOR EACH ROW EXECUTE FUNCTION validate_request();
+
+CREATE TRIGGER notify_declared_superior
+  AFTER INSERT ON requests
+  FOR EACH ROW WHEN (NEW.req_type = 'create_user')
+  EXECUTE FUNCTION notify_superior();
+
+CREATE TRIGGER block_request_changes
+  BEFORE UPDATE ON requests
+  FOR EACH ROW EXECUTE FUNCTION lock_request();
+
+CREATE TRIGGER process_request
+  AFTER UPDATE ON requests
+  FOR EACH ROW WHEN (OLD.status = 'waiting' AND NEW.status = 'approved')
+  EXECUTE FUNCTION apply_request();
+
+-- ---------- permit ----------
+CREATE TRIGGER check_duration
+  BEFORE INSERT ON permit
+  FOR EACH ROW EXECUTE FUNCTION can_leave();
+
+CREATE TRIGGER ask_permission
+  AFTER INSERT ON permit
+  FOR EACH ROW EXECUTE FUNCTION wait_review();
+
+CREATE TRIGGER block_changes
+  BEFORE UPDATE ON permit
+  FOR EACH ROW EXECUTE FUNCTION lock_data();
+
+CREATE TRIGGER notify_on_decision
+  AFTER UPDATE ON permit
+  FOR EACH ROW WHEN (OLD.permit_status = 'waiting' AND NEW.permit_status <> 'waiting')
+  EXECUTE FUNCTION notify_applicant();
+
+CREATE TRIGGER refresh_balance
+  AFTER UPDATE ON permit
+  FOR EACH ROW WHEN (OLD.permit_status = 'waiting'
+                     AND NEW.permit_status = 'accordee'
+                     AND NOT NEW.special_permit)
+  EXECUTE FUNCTION deduct_balance();
+
+-- ---------- review ----------
+CREATE TRIGGER notify_on_review
+  AFTER INSERT ON review
+  FOR EACH ROW EXECUTE FUNCTION notify_reviewer();
+
+CREATE TRIGGER report_permit
+  AFTER UPDATE ON review
+  FOR EACH ROW EXECUTE FUNCTION report();

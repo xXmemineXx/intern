@@ -7,7 +7,7 @@ export function ReqCard({object, isVertical, callback}) {
 	const services = ["DSI", "RH"]
 
 	return (
-		<div className="card" 
+		<div className="card CC" 
 			 onClick={() => callback?.(object)}>
 			<div className="block">
 				{!isVertical 
@@ -21,7 +21,7 @@ export function ReqCard({object, isVertical, callback}) {
 					: <div>
 						<p> {req.name_ + " " + req.firstname_} </p>
 						<p> {req.poste + " " + services[req.service - 1]} </p>
-						<p> from : {timeAgo(object.submit_date)}</p>
+						<p> {timeAgo(object.submit_date)}</p>
 					</div>
 				}
 			</div>

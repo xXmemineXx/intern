@@ -40,6 +40,23 @@ exports.getId = async (id) => prisma.users.findUnique({
 	where : {id_ : id} 
 })
 
+exports.getMail = async (mail) => {
+  try {
+    return await prisma.users.findUnique({
+      select : {
+        mail_ : true,
+      },
+      where : {
+        mail_ : mail
+      }
+    })
+
+  } catch (err) {
+
+  }
+
+}
+
 exports.create = async (reqType, content) => {
   try {
     return await prisma.requests.create({
@@ -95,6 +112,19 @@ exports.listPendingAccount = async (id) => {
       SELECT * FROM get_subordinate_requests(${id}, 'waiting')
     `;
     return subordinates
+  } catch (err) {
+    throw (err)
+  }
+}
+
+exports.informations = async (id) => {
+  try {
+    const me = await prisma.users.findUnique({
+      where : {
+        id_ : id
+      }
+    })
+    return me
   } catch (err) {
     throw (err)
   }

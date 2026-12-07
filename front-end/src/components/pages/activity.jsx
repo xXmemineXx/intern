@@ -2,20 +2,23 @@ import {useOutletContext} from 'react-router-dom'
 import {useState, useEffect, useRef} from 'react'
 import {Horizontal} from '@/components/layouts/container/flexContainer'
 import {useClickOutside} from '@/hooks/clickEvent'
+import {uploadFiles} from '@/services/basicFunctions'
+ 
+import Input from '@/components/buttons and fields/input'
 
-import {pendingAccounts, pendingReviews, pendingPermits} from '@/services/leave'
+import {pendingAccounts, pendingReviews, pendingPermits, getFiles} from '@/services/leave'
 
 import {ReviewCard} from '@/components/cards/reviewCard'
 import {PermitCard} from '@/components/cards/permitCard'
 import {ReqCard} from '@/components/cards/requestCard'
+import {FileCard} from '@/components/cards/fileCard'
 
 import '@/styles/activity.css'
 
 export default function () {
 	const [pendings, setPendings] = useState([])
 	const [reviews, setReviews] = useState([])
-
-	const [viewed, setViewed] = useState(false)
+	const [files, setFiles] = useState([])
 
 	const [list, setList] = useState(false)
 	const {user, followed, follow} = useOutletContext()
@@ -26,8 +29,15 @@ export default function () {
 		return arr.find(item => item.req_content.id_ == id)
 	}
 
+
+	function findInPermits(arr, id) {
+		console.log(arr.find(item => item.permit_id == id))
+		return arr.find(item => item.permit_id == id)
+	}
+
 	if (followed?.permit && followed?.notif_id){
-		console.log("searching a permit")
+		const target = findInPermits(reviews, followed?.permit)
+		follow(target)
 	} else if (followed?.notif_id) {
 		const target = findInPendings(pendings ,followed?.sender_id)
 		follow(target)
@@ -97,10 +107,16 @@ export default function () {
 				<p onClick={() => setList(s => !s)} className="add"> add item + </p>
 				<div className={list ? "listed" : "listContainer"}>
 					<div>
-						<p className="add"> new permit </p>
+						<p className="add"
+							onClick={() => follow([])}> 
+							new permit 
+						</p>
 					</div>
 					<div>
-						<p className="add"> review </p>
+						<p className="add"
+							onClick={() => follow(reviews?.[0])}> 
+							review 
+						</p>
 					</div>
 				</div>
 			</div>
@@ -124,15 +140,73 @@ export default function () {
 						<p> X </p>
 					</div>
 
-					{ followed?.req_content
-							? <div className="requestContent">
-								<p> id : {followed.req_content.id_} </p>
+					{ followed
+							? <div className="activeContent">
+								<View followed={followed}/>
 							  </div>
+
 							: ""
 					}
 
 				</div>
 			</div>
+			<div className="overflow"/>
+		</div>
+	)
+}
+
+function View({followed}) {
+	let viewd = ""
+
+	const handleUpload = async () => {
+	  try {
+	    const data = await uploadFiles(items.map((i) => i.file));
+	    console.log(data);
+	    setItems([]);
+	  } catch (err) {
+	    console.error(err.response?.data || err.message);
+	  }
+	};
+
+	if (followed?.permit){
+		viewd = <div>
+			<p className="focusHeader">REVIEWING A PERMIT </p>
+			<p className="add submit"> submit </p>
+			<p>  prvious review on for this permit </p>
+			<div className="links">
+				<p className="head"> joint files </p>
+				<div className="strip">
+					<FileCard className="file"> a file 1</FileCard>
+					<FileCard className="file"> a file 2</FileCard>
+					<FileCard className="file"> a file 3</FileCard>
+					<FileCard className="file"> a file 4</FileCard>
+					<FileCard className="file"> a file 4</FileCard>
+					<FileCard className="file"> a file 4</FileCard>
+				</div>
+			</div>
+		</div>
+
+	} else if(followed?.req_content) {
+		viewd = <div>
+			<p> you are reviewing a request </p>
+		</div>
+
+	} else {
+		viewd = <div className="newPermit">
+			<p> new permit </p>
+			<p className="add submit"> submit </p>
+			<div className="links">
+				<Input type="file"
+					label="Add files"
+					accept="image/*,.pdf"
+					onChange={e => setFiles(e.target.value)} />
+			</div>
+		</div>
+	}
+
+	return (
+		<div className="focusedContent">
+			{viewd}
 		</div>
 	)
 }

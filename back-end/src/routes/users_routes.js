@@ -25,6 +25,14 @@ router.post('/find/', validate(accountSearch), users.find)
 
 router.post('/validate', validate(accountStatusSchema), users.update)
 
+/*===================================================================
+					mail services
+====================================================================*/
+
+router.post('/forgotPSWD', users.forgotPSWD)
+
+router.post('/verifyCode', users.verifyMail)
+
 
 /*====================================================================
 							user notifications

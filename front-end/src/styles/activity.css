@@ -1,7 +1,7 @@
 .addList {
 	position: absolute;
 	right: 0px;
-	z-index: 4;
+	z-index: 1;
 }
 
 .listContainer {
@@ -19,7 +19,7 @@
 .add {
 	transition: 0.2s;
 	z-index: 4;
-	background-color: grey;
+	background-color: var(--bar);
 	padding: 4px;
 	border-radius: 3px;
 	transition: 0.2s;
@@ -30,11 +30,64 @@
 }
 
 .add:hover {
-	background-color: lightgray;
-	transition: 0.2s;
+	background-color: var(--acc);
+	color: white;
+	transition: 0.5s;
+	transform: scale(1.1);
+	box-shadow: 0 4px 8px 0 var(--grave), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
 .listed {
 	transform: translateY(10px);
 	transition: 0.3s;
+}
+
+.links {
+	position: absolute;
+	align-self: center;
+	justify-self: center;
+	bottom: 0px;
+	display: block;
+	text-align: center;
+	width: 100%;
+	height: 25%;
+	justify-content: center;
+	scrollbar-color: var(--grave) transparent;
+	align-content: end;
+}
+
+.links .head {
+	padding: 0px;
+	margin: 0px;
+	margin-bottom: 2px;
+}
+
+.file {
+	border: 1px solid black;
+	cursor: pointer;
+	border-radius: 10px;
+	width: fit-content;
+	height: fit-content;
+	background-color: var(--bgc);
+	padding: 5px;
+	transition: 0.4s;
+	margin-inline: 15px;
+	align-items: center;
+	justify-content: center;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+.file:hover {
+	transform: scale(1.1);
+}
+
+.focusedContent:has(.newPermit) {
+	margin-bottom: 5%;
+}
+
+.submit {
+	position: absolute;
+	justify-self: center;
+	top: 0px;
+	right: 0px;
 }

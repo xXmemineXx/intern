@@ -1,3 +1,15 @@
+import api from './api'
+
+export async function uploadFiles(files) {
+  if (!localStorage.getItem("token")) return;
+
+  const formData = new FormData();
+  files.forEach((file) => formData.append("files", file));
+
+  const res = await api.post("/permit/upload", formData);
+  return res.data;
+}
+
 export function timeAgo(iso) {
   const seconds = Math.floor((Date.now() - new Date(iso)) / 1000)
 

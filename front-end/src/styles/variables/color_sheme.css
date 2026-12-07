@@ -1,4 +1,7 @@
 :root {
 	--bgc: whitesmoke;
-	--acc: #7E8787;
+	--bar: #DAF1DE;
+	--acc: rgba(35, 83, 71, 0.75);
+	--grave: #0B2B26;
+	--background: #8EB69B;
 }

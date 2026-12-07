@@ -1,10 +1,16 @@
 button {
-	border-bottom-left-radius: 20px;
-	border-top-right-radius: 20px;
+	border-radius: 15px;
 	border-width: 2px;
-	border-color: black;
+	border: 1px solid black;
 	overflow: hidden;
 	transition: 0.5s;
+	margin-inline: 5px;
+	cursor: pointer;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+	background: rgba(0, 91, 92, 0.6);
+	backdrop-filter: blur(4.6px);
+	-webkit-backdrop-filter: blur(4.6px);
+	border: 1px solid rgba(255, 255, 255, 0.32);
 }
 
 .action {
@@ -15,8 +21,11 @@ button {
 }
 
 button:hover {
-	border-radius: 20px;
 	transition: 0.5s;
+	color: white;
+	background-color: var(--grave);
+	transform: scale(1.1);
+	box-shadow: 0 4px 8px 0 var(--grave), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
 }
 
 button img {

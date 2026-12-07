@@ -10,7 +10,7 @@ datasource db {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model permit {
   permit_id                                        Int                @id @default(autoincrement())
-  submit_date                                      DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Date
+  submit_date                                      DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Timestamptz(6)
   special_permit                                   Boolean            @default(false)
   permit_type                                      Int
   leave_start                                      DateTime           @db.Date
@@ -42,7 +42,7 @@ model users {
   name_            String         @db.VarChar(20)
   firstname_       String?        @db.VarChar(30)
   phone_           String         @db.VarChar(13)
-  mail_            String?        @default("") @db.VarChar(40)
+  mail_            String?        @unique @default("") @db.VarChar(40)
   regime_          String?        @default("civil") @db.VarChar(10)
   service          Int
   poste            String         @db.VarChar(20)

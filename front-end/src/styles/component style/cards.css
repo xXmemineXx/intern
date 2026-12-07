@@ -1,3 +1,31 @@
+/*
+ general
+*/
+
+.CC {
+	transition: 0.4s;
+	border-radius: 15px;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+	margin-inline: 15px;
+	padding-bottom: 10px;
+}
+
+.CC:hover {
+	transform: scale(1.1);
+	box-shadow: 0 4px 8px 0 var(--grave), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+}
+
+
+.CC .timeAgo {
+	color: lightgray;
+	position: absolute;
+	left: 3px;
+	bottom: -10px;
+}
+
+/*========================================================
+						userCard
+==========================================================*/
 .card {
 	padding: 5px;
 	border-radius: 15px;
@@ -17,11 +45,6 @@
 .notifHead {
 	display: flex;
 	position: relative;
-	min-width: 10vw;
-}
-
-.notifHead p {
-	margin: 5px;
 }
 
 .notifHead .sender {
@@ -52,4 +75,25 @@
 	padding: 5px;
 	transition: 0.2s;
 	cursor: pointer;
+	min-width: 10vw;
+}
+
+.notificationCard:hover {
+	transform: scale(1.05);
+	transition: 0.3s;
+}
+
+/*==========================================
+				review card
+===========================================*/
+
+.reviewCard {
+	position: relative;
+	text-align: center;
+	background-color: ghostwhite;
+	display: flex;
+}
+
+.verticalReview {
+	margin-block: 15px;
 }
