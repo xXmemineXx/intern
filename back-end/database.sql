@@ -19,6 +19,9 @@ DROP TABLE IF EXISTS users            CASCADE;
 DROP TABLE IF EXISTS permit_type      CASCADE;
 DROP TABLE IF EXISTS services         CASCADE;
 
+DROP FUNCTION IF EXISTS get_subordinate_requests(uuid, varchar)    CASCADE;
+DROP FUNCTION IF EXISTS get_subordinates(uuid)                     CASCADE;
+-- old signatures (from the previous varchar version of this schema)
 DROP FUNCTION IF EXISTS get_subordinate_requests(varchar, varchar) CASCADE;
 DROP FUNCTION IF EXISTS get_subordinates(varchar)                  CASCADE;
 DROP FUNCTION IF EXISTS apply_request()         CASCADE;
@@ -54,7 +57,7 @@ CREATE TABLE permit_type (
 );
 
 CREATE TABLE users (
-    id_              VARCHAR(20)  PRIMARY KEY,
+    id_              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     password_hash    VARCHAR(255) NOT NULL,
     name_            VARCHAR(20)  NOT NULL,
     firstname_       VARCHAR(30)  DEFAULT NULL,
@@ -64,7 +67,7 @@ CREATE TABLE users (
     service          INTEGER      NOT NULL REFERENCES services(service_id),
     poste            VARCHAR(20)  NOT NULL,
     decisional_power BOOLEAN      DEFAULT FALSE,
-    superior_id      VARCHAR(20)  DEFAULT NULL REFERENCES users(id_),
+    superior_id      UUID         DEFAULT NULL REFERENCES users(id_),
     account_role     VARCHAR(20)  DEFAULT 'worker',
     account_status   VARCHAR(15)  DEFAULT 'validated',
     balance          JSONB,
@@ -82,7 +85,7 @@ CREATE TABLE permit (
     permit_type    INTEGER     NOT NULL REFERENCES permit_type(type_id),
     leave_start    DATE        NOT NULL,
     leave_duration INTEGER     NOT NULL,
-    account_id     VARCHAR(20) NOT NULL REFERENCES users(id_),
+    account_id     UUID        NOT NULL REFERENCES users(id_),
     permit_status  VARCHAR(10) NOT NULL DEFAULT 'waiting',
 
     CONSTRAINT valid_status CHECK (permit_status IN ('accordee', 'refusee', 'waiting'))
@@ -91,7 +94,7 @@ CREATE TABLE permit (
 CREATE TABLE review (
     review_id SERIAL PRIMARY KEY,
     permit_id INTEGER     NOT NULL REFERENCES permit(permit_id),
-    reviewer  VARCHAR(20) NOT NULL REFERENCES users(id_),
+    reviewer  UUID        NOT NULL REFERENCES users(id_),
     motif     TEXT        DEFAULT '',
     status    VARCHAR(15) NOT NULL DEFAULT 'waiting',
 
@@ -107,8 +110,8 @@ CREATE TABLE permit_documents (
 
 CREATE TABLE notification (
     notif_id   SERIAL PRIMARY KEY,
-    user_id    VARCHAR(20) NOT NULL REFERENCES users(id_),
-    sender_id  VARCHAR(20),
+    user_id    UUID        NOT NULL REFERENCES users(id_),
+    sender_id  UUID,
     notif_type VARCHAR(30) NOT NULL,
     permit     INTEGER REFERENCES permit(permit_id),
     message    TEXT DEFAULT '',
@@ -173,9 +176,15 @@ $$;
 CREATE FUNCTION validate_request() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
-  v_id text := NEW.req_content->>'id_';
+  v_id uuid;
   f    text;
 BEGIN
+  -- a new account gets its UUID here if the request did not bring one
+  IF NEW.req_type = 'create_user' AND NEW.req_content->>'id_' IS NULL THEN
+    NEW.req_content := NEW.req_content || jsonb_build_object('id_', gen_random_uuid());
+  END IF;
+
+  v_id := (NEW.req_content->>'id_')::uuid;
   IF v_id IS NULL THEN
     RAISE EXCEPTION 'request content must contain "id_"';
   END IF;
@@ -202,7 +211,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM requests
                 WHERE req_type = 'create_user'
                   AND status = 'waiting'
-                  AND req_content->>'id_' = v_id) THEN
+                  AND req_content->>'id_' = v_id::text) THEN
       RAISE EXCEPTION 'a creation request for % is already waiting', v_id;
     END IF;
   ELSE
@@ -218,7 +227,7 @@ $$;
 CREATE FUNCTION notify_superior() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
-  v_superior text := NEW.req_content->>'superior_id';
+  v_superior uuid := (NEW.req_content->>'superior_id')::uuid;
 BEGIN
   -- only notify if a superior was declared AND is already registered
   IF v_superior IS NOT NULL
@@ -228,7 +237,7 @@ BEGIN
       v_superior,
       'account_request',
       'A new account request for ' || (NEW.req_content->>'id_') || ' lists you as superior',
-      (NEW.req_content->>'id_')
+      (NEW.req_content->>'id_')::uuid
     );
   END IF;
   RETURN NEW;
@@ -245,7 +254,6 @@ BEGIN
 
   IF OLD.request_id  IS DISTINCT FROM NEW.request_id
   OR OLD.req_type    IS DISTINCT FROM NEW.req_type
-  OR OLD.req_content IS DISTINCT FROM NEW.req_content
   OR OLD.submit_date IS DISTINCT FROM NEW.submit_date THEN
     RAISE EXCEPTION 'attempt to change a read-only field';
   END IF;
@@ -266,7 +274,7 @@ BEGIN
       INSERT INTO users (id_, password_hash, name_, firstname_, phone_, mail_, regime_,
                          service, poste, decisional_power, superior_id, account_role)
       VALUES (
-        r->>'id_',
+        COALESCE((r->>'id_')::uuid, gen_random_uuid()),
         r->>'password_hash',
         r->>'name_',
         r->>'firstname_',
@@ -276,7 +284,7 @@ BEGIN
         (r->>'service')::integer,
         r->>'poste',
         COALESCE((r->>'decisional_power')::boolean, false),
-        r->>'superior_id',
+        (r->>'superior_id')::uuid,
         COALESCE(r->>'account_role', 'worker')
       );
 
@@ -293,14 +301,14 @@ BEGIN
         decisional_power = COALESCE((r->>'decisional_power')::boolean, decisional_power),
         account_role     = COALESCE(r->>'account_role', account_role),
         -- explicit null in the request clears the superior
-        superior_id      = CASE WHEN r ? 'superior_id' THEN r->>'superior_id' ELSE superior_id END
-      WHERE id_ = r->>'id_';
+        superior_id      = CASE WHEN r ? 'superior_id' THEN (r->>'superior_id')::uuid ELSE superior_id END
+      WHERE id_ = (r->>'id_')::uuid;
 
     WHEN 'block_user' THEN
-      UPDATE users SET account_status = 'blocked'   WHERE id_ = r->>'id_';
+      UPDATE users SET account_status = 'blocked'   WHERE id_ = (r->>'id_')::uuid;
 
     WHEN 'unblock_user' THEN
-      UPDATE users SET account_status = 'validated' WHERE id_ = r->>'id_';
+      UPDATE users SET account_status = 'validated' WHERE id_ = (r->>'id_')::uuid;
   END CASE;
 
   IF NOT FOUND THEN
@@ -348,7 +356,7 @@ $$;
 CREATE FUNCTION wait_review() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
-  v_superior varchar(20);
+  v_superior uuid;
 BEGIN
   SELECT superior_id INTO v_superior FROM users WHERE id_ = NEW.account_id;
   IF v_superior IS NOT NULL THEN
@@ -462,7 +470,7 @@ CREATE FUNCTION report() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
   v_power    boolean;
-  v_superior varchar(20);
+  v_superior uuid;
 BEGIN
   IF NEW.review_id <> OLD.review_id
   OR NEW.permit_id <> OLD.permit_id
@@ -499,14 +507,14 @@ $$;
 -- ---------- query helpers ----------
 
 -- Requests concerning the direct subordinates of p_superior (optionally filtered by status)
-CREATE FUNCTION get_subordinate_requests(p_superior varchar, p_status varchar DEFAULT NULL)
+CREATE FUNCTION get_subordinate_requests(p_superior uuid, p_status varchar DEFAULT NULL)
 RETURNS SETOF requests
 LANGUAGE sql STABLE AS $$
   SELECT r.*
   FROM requests r
-  LEFT JOIN users u ON u.id_ = r.req_content->>'id_'
+  LEFT JOIN users u ON u.id_ = (r.req_content->>'id_')::uuid
   WHERE (CASE WHEN r.req_type = 'create_user'
-              THEN r.req_content->>'superior_id'
+              THEN (r.req_content->>'superior_id')::uuid
               ELSE u.superior_id
          END) = p_superior
     AND (p_status IS NULL OR r.status = p_status)
@@ -514,16 +522,16 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 -- All direct and indirect subordinates of p_id, with their depth in the hierarchy
-CREATE FUNCTION get_subordinates(p_id varchar)
-RETURNS TABLE(id_ varchar, name_ varchar, firstname_ varchar, regime_ varchar,
+CREATE FUNCTION get_subordinates(p_id uuid)
+RETURNS TABLE(id_ uuid, name_ varchar, firstname_ varchar, regime_ varchar,
               account_role varchar, service varchar, poste varchar,
-              superior_id varchar, depth integer)
+              superior_id uuid, depth integer)
 LANGUAGE sql STABLE AS $$
   WITH RECURSIVE sub AS (
     SELECT u.id_, u.name_, u.firstname_, u.regime_, u.account_role,
            u.service, u.poste, u.superior_id,
            1 AS depth,
-           ARRAY[p_id, u.id_]::varchar[] AS path
+           ARRAY[p_id, u.id_]::uuid[] AS path
       FROM users u
      WHERE u.superior_id = p_id
        AND u.id_ <> p_id
@@ -533,7 +541,7 @@ LANGUAGE sql STABLE AS $$
     SELECT u.id_, u.name_, u.firstname_, u.regime_, u.account_role,
            u.service, u.poste, u.superior_id,
            s.depth + 1,
-           s.path || u.id_::varchar
+           s.path || u.id_
       FROM users u
       JOIN sub s ON u.superior_id = s.id_
      WHERE NOT (u.id_ = ANY (s.path))

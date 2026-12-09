@@ -8,3 +8,12 @@ exports.list = async (req, res, next) => {
 		throw err
 	}
 }
+
+exports.type = async (req, res, next ) => {
+	try {
+		const permits = await permit_service.getTypes()
+		return permits
+	} catch (err) {
+		throw (err)
+	}
+}

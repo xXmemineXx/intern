@@ -15,7 +15,7 @@ model permit {
   permit_type                                      Int
   leave_start                                      DateTime           @db.Date
   leave_duration                                   Int
-  account_id                                       String             @db.VarChar(20)
+  account_id                                       String             @db.Uuid
   permit_status                                    String             @default("waiting") @db.VarChar(10)
   notification_notification_permitTopermit         notification[]     @relation("notification_permitTopermit")
   account                                          users              @relation(fields: [account_id], references: [id_], onDelete: NoAction, onUpdate: NoAction)
@@ -28,7 +28,7 @@ model permit {
 model review {
   review_id Int     @id @default(autoincrement())
   permit_id Int
-  reviewer  String  @db.VarChar(20)
+  reviewer  String  @db.Uuid
   motif     String? @default("")
   status    String  @default("waiting") @db.VarChar(15)
   permit    permit  @relation(fields: [permit_id], references: [permit_id], onDelete: NoAction, onUpdate: NoAction, map: "review_permit_fkey")
@@ -37,7 +37,7 @@ model review {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model users {
-  id_              String         @id @db.VarChar(20)
+  id_              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   password_hash    String         @db.VarChar(255)
   name_            String         @db.VarChar(20)
   firstname_       String?        @db.VarChar(30)
@@ -47,7 +47,7 @@ model users {
   service          Int
   poste            String         @db.VarChar(20)
   decisional_power Boolean?       @default(false)
-  superior_id      String?        @db.VarChar(20)
+  superior_id      String?        @db.Uuid
   account_role     String?        @default("worker") @db.VarChar(20)
   account_status   String?        @default("validated") @db.VarChar(15)
   balance          Json?
@@ -86,8 +86,8 @@ model requests {
 
 model notification {
   notif_id                           Int       @id @default(autoincrement())
-  user_id                            String    @db.VarChar(20)
-  sender_id                          String?   @db.VarChar(20)
+  user_id                            String    @db.Uuid
+  sender_id                          String?   @db.Uuid
   notif_type                         String    @db.VarChar(30)
   permit                             Int?
   message                            String?   @default("")

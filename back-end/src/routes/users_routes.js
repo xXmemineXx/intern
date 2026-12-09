@@ -15,6 +15,8 @@ router.get('/services', users.listServices)
 
 router.post('/listValidation', auth, users.listPendingAccount)
 
+router.post('/services/nameOnly', users.potentialSuperior)
+
 router.post('/services/', auth, users.sameService)
 
 router.post('/login', validate(accountLog), users.log)
@@ -23,7 +25,11 @@ router.post('/', validate(createUserSchema), users.create)
 
 router.post('/find/', validate(accountSearch), users.find)
 
-router.post('/validate', validate(accountStatusSchema), users.update)
+router.post('/validate', auth, validate(accountStatusSchema), users.validate)
+
+router.post('/update/password', validate(accountLog), users.changePSWD)
+
+router.post('/me/profile', auth, users.myInfos)
 
 /*===================================================================
 					mail services

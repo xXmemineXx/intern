@@ -24,6 +24,14 @@
 	width: 100%;
 	background-color: var(--bgc);
 	border-radius: 15px;
+	border: 1px solid var(--acc);
+	transition: 0.3s;
+}
+
+.in_holder .input:focus {
+	border-color: var(--grave);
+	background-color: var(--bgc);
+	transition: 0.3s;
 }
 
 .in_holder:has(.input:focus) label {

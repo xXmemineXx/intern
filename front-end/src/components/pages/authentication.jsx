@@ -1,14 +1,14 @@
 import {useState, useEffect} from 'react'
 import { login } from '@/services/auth'
-import { signUp, authMe, getServices } from '@/services/leave'
+import { signUp, authMe, getServices, getWorkers } from '@/services/leave'
 
 import Field from '@/components/buttons and fields/input'
 import Button from '@/components/buttons and fields/button'
 
 import '@/styles/auth.css'
 
-export function Sign_in({on_switch, onSuccess}) {
-	const [im, setIm] = useState('')
+export function Sign_in({on_switch, onSuccess, changePSWD}) {
+	const [email, setEmail] = useState('')
 	const [pswd, setPswd] = useState('')
 	const [error, setError] = useState(null)
 	const [loading, setLoading] = useState(false)
@@ -18,8 +18,8 @@ export function Sign_in({on_switch, onSuccess}) {
 		setLoading(true)
 
 		try {
-			await login(im, pswd)
-			const user = await authMe({id_ : im})
+			await login(email, pswd)
+			const user = await authMe({mail_ : email})
 			onSuccess?.(user)
 		} catch (err) {
 			setError(err.response?.data?.message || 'Login failed')
@@ -30,10 +30,10 @@ export function Sign_in({on_switch, onSuccess}) {
 
 	return (
 		<form className="sign_field">
-			<Field name="IM"
-					label="your IM"
+			<Field name="email"
+					label="email"
 					type="text"
-					onChange={ e => setIm(e.target.value)}
+					onChange={ e => setEmail(e.target.value)}
 			/>
 			<Field name="pswd"
 					label="password"
@@ -50,10 +50,11 @@ export function Sign_in({on_switch, onSuccess}) {
 					callback={handleSubmit}
 			/>
 			<div className="alternatives">
-				<a id="forgot"
+				<a id="forgot1"
 					href=""
 					onClick={(e) => {
 						e.preventDefault()
+						changePSWD()
 					}}
 				> 
 					forgot password?
@@ -73,10 +74,29 @@ export function Sign_in({on_switch, onSuccess}) {
 	)
 }
 
-export function Sign_up({className, onSuccess, on_switch}) {
+export function Sign_up({className, onSuccess, on_switch, changePSWD}) {
 	let classes = "sign_field " + className
 
 	const [serviceList, setServiceList] = useState([])
+	const [superiorList, setSuperiorList] = useState([])
+
+	const [step, setStep] = useState(false)
+
+	const [name, setName] = useState('')
+	const [firstname, setFirstname] = useState('')
+	const [phone, setPhone] = useState('')
+	const [email, setEmail] = useState('')
+
+	const [regime, setRegime] = useState('civil')
+	const [service, setService] = useState(1)
+	const [post, setPost] = useState('')
+	const [decision, setDecision]  = useState(Boolean)
+	const [superior, setSuperior] = useState(null)
+	const [confirmPswd, setConfirmPswd] = useState('')
+	const [pswd, setPswd] = useState('')
+
+	const [error, setError] = useState(null)
+	const [loading, setLoading] = useState(false)
 
 	useEffect(() => {
 	  let active = true // stops a late response from updating an unmounted component
@@ -102,24 +122,30 @@ export function Sign_up({className, onSuccess, on_switch}) {
 	  }
 	}, [])
 
-	const [step, setStep] = useState(false)
+	useEffect(() => {
+		let active = true
 
-	const [name, setName] = useState('')
-	const [firstname, setFirstname] = useState('')
-	const [phone, setPhone] = useState('')
-	const [email, setEmail] = useState('')
+		async function load() {
+	    if (document.hidden) return // skip while the tab isn't visible
+	    try {
+	      let data = await getWorkers({service_id : service})
+	      data.push({id_ : null, name_ : 'none', firstname_ : ''})
+	      if (active) setSuperiorList(data ?? [])
+	    } catch (err) {
+	      console.error(err)
+	    }
+	  }
 
-	const [im, setIm] = useState('')
-	const [regime, setRegime] = useState('civil')
-	const [service, setService] = useState(1)
-	const [post, setPost] = useState('')
-	const [decision, setDecision]  = useState(Boolean)
-	const [superior, setSuperior] = useState(null)
-	const [confirmPswd, setConfirmPswd] = useState('')
-	const [pswd, setPswd] = useState('')
+	  load()
+	  const id = setInterval(load, 30000)
+	  window.addEventListener('focus', load)
 
-	const [error, setError] = useState(null)
-	const [loading, setLoading] = useState(false)
+	  return () => {
+	    active = false
+	    clearInterval(id)
+	    window.removeEventListener('focus', load)
+	  }
+	}, [service])
 
 	async function handleSubmit(e) {
 		e.preventDefault()
@@ -130,7 +156,6 @@ export function Sign_up({className, onSuccess, on_switch}) {
 
 		let sup = (superior == "") ? null : superior
 		const newUser = {
-			'id_' : im,
 			'name_' : name,
 			'firstname_' : firstname,
 			'phone_' : phone,
@@ -186,13 +211,6 @@ export function Sign_up({className, onSuccess, on_switch}) {
 	const step2 = <div key="step2">
 		<h3> enter your professional informations </h3>
 
-			<Field name="IM"
-					label="IM"
-					type="text"
-					value={im}
-					onChange={ e => setIm(e.target.value)}
-			/>
-
 			<Field	name="service"
 					label="service"
 					type="select"
@@ -234,8 +252,21 @@ export function Sign_up({className, onSuccess, on_switch}) {
 
 			<Field	name="superior"
 					label="superior"
-					type="text"
-					onChange={ e => setSuperior(e.target.value)}
+					type="select"
+					options={superiorList
+						?.sort((a, b) => {
+							    if (a.id_ == null) return b.id_ == null ? 0 : -1
+							    if (b.id_ == null) return 1
+							    return a.id_.localeCompare(b.id_)
+							})
+						?.map(o => (
+							{value : o.id_, label : `${o.name_} ${o.firstname_}`}
+						))}
+					onChange={ e => {
+							const v = e.target.value
+							setSuperior(v)
+						}
+					}
 			/>
 
 			<Field name="pswd"
@@ -273,6 +304,10 @@ export function Sign_up({className, onSuccess, on_switch}) {
 			<div className="alternatives">
 				<a id="forgot"
 					href=""
+					onClick={(e) => {
+						e.preventDefault()
+						changePSWD()
+					}}
 				> 
 					forgot password?
 				</a>

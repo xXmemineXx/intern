@@ -11,7 +11,7 @@ exports.generateCode = (email) => {
   return code;
 }
 
-exports.verifyCode = (email, input) => {
+exports.verifyCode = async (email, input) => {
   const entry = codes.get(email);
   if (!entry) return false;
 

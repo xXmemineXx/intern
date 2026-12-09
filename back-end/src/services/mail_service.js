@@ -27,9 +27,10 @@ exports.notify = async (mail) => {
   }
 }
 
-const verify = async (mail, input) => {
+exports.verify = async (mail, input) => {
   try {
-    if(!codeHelper.verifyCode(mail, input)) {
+    const verified = await codeHelper.verifyCode(mail, input)
+    if(verified) {
       return false
     }
     return true

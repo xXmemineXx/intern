@@ -1,5 +1,5 @@
 import {useState, useEffect, useRef} from 'react'
-import {getNotifications, countUnreaded, markAsRead, markAllAsRead} from '@/services/leave'
+import {getNotifications, countUnreaded, markAsRead, markAllAsRead, getVerfificationCode, verifyCode, updatePSWD} from '@/services/leave'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import {Sign_in, Sign_up} from '@/components/pages/authentication'
 import {Bar}  from '@/components/navigation/nav_bar'
@@ -184,7 +184,6 @@ function MainPage({user, onLogout, onSwitch, followed, follow}) {
 			<div className={showBar ? "user showBar" : "user"}
 				 ref = {refUserDiv}>
 				<div>
-					<p>IM : {user.id}</p>
 					<p>name : {user.name}</p>
 				</div>
 				<div className="usrParam">
@@ -214,16 +213,39 @@ function MainPage({user, onLogout, onSwitch, followed, follow}) {
 
 function Log({onLogin}) {
 	const [login, setLogin] = useState(false)
-
+	const [sent, setSent] = useState(false)
 	const [request, setRequest] = useState(null)
+
+	const [error, setError] = useState('')
+	const [newPswd, setNewPswd] = useState(false)
+
+	const [mail, setMail] = useState(null)
+	const [code, setCode] = useState(null)
+
+	const [PSWD, setPSWD] = useState('')
+	const [confirm, setConfirm] = useState('')
+
+	const notifRef = useRef(null)
+
+	useClickOutside(() => {
+		setSent(false)
+		setRequest(null)
+		setNewPswd(false)
+	}, [notifRef])
+
+	function changePSWD() {
+		setRequest({type : "forgotPSWD"})
+	}
 
 	return (
 		<div className={login ? "is_signup log_screen" : "is_signin log_screen"}>
 				<Sign_in on_switch={() => setLogin(true)}
-						 onSuccess={onLogin}/>
+						 onSuccess={onLogin}
+						 changePSWD={changePSWD}/>
 				<Sign_up className="scrollable" 
 						 on_switch={() => setLogin(false)}
-						 onSuccess={setRequest}/>
+						 onSuccess={setRequest}
+						 changePSWD={changePSWD}/>
 					
 			<div className="present">
 				<h1> welcome </h1>
@@ -235,15 +257,91 @@ function Log({onLogin}) {
 			</div>
 
 			<div className={request ? "glass" : "default"}>
-				<div className="notifPopup">
-					{request ? <div>
+				<div className="notifPopup" ref={notifRef}>
+					{request && !request?.type == "forgotPSWD" ? <div>
 									<p> account creation request for : {request.req_content.name_} {request.req_content.firstname_} </p>
 									<p> sent successfully to the RH and the superior </p>
 									<p> with the following informations  </p>
 									<br/>
 								</div>
 							 : ""}
-					<Button callback={() => setRequest(null)}
+					{request && request?.type == "forgotPSWD" && !newPswd
+							? <div className="focusedContent pswdRecovery">
+							    	<p> recorver your account via email </p>
+							    	<Input
+							    		name="email"
+							    		label="email"
+							    		type="email"
+							    		onChange={ e => setMail(e.target.value)}
+							    	/>
+							    	{sent
+							    		? <div>
+							    			<p> enter the recovery code </p>
+							    			<Input
+							    				name="code"
+							    				label="code"
+							    				type="text"
+							    				onChange={e => setCode(e.target.value)}
+							    			/>
+							    			<Button
+							    				callback={() => {
+							    					const err = verifyCode({mail : mail, code : code})?.error
+							    					err ? setError(err) : setNewPswd(true)
+							    				}}
+							    				shown="submit"
+							    			/>
+							    		</div>
+							    		: <div>
+							    				<p> request a recovery password on this mail </p>
+							    				<Button
+							    					shown="request"
+							    					callback={() => {
+							    						getVerfificationCode({mail : mail})?.error ? setSent(false) : setSent(true)
+							    					}}
+							    				/>
+							    				{error}
+							    		  </div> 
+							    	}
+							  </div>
+
+							: ""
+
+					}
+
+					{
+						newPswd ? 
+							<div className="focusedContent pswdRecovery">
+								<p> enter your new password </p>
+									<Input type="password"
+										label="password"
+										shown="password"
+										onChange={e => setPSWD(e.target.value)}
+									/>
+								<p> confirm your password </p>
+									<Input 
+										label="password"
+										type="password"
+										shown="password"
+										onChange={e => setConfirm(e.target.value)}
+									/>
+								<Button
+									shown="submit"
+									callback={() => {
+										if(PSWD === confirm) {
+										 updatePSWD({mail : mail, password : PSWD})?.error ? console.log("fahhh") : setSent(null)
+										}
+									}}
+								/>
+							</div>
+
+							: ""
+					}
+
+					<Button callback={() => {
+						setRequest(null)
+						setSent(false)
+						setNewPswd(false)
+					}}
 							shown="close"/>
 				</div>
 			</div>

@@ -6,7 +6,7 @@ import api from './api'
 
 export async function profile() {
 	if (!localStorage.getItem('token'))  return
-	const res = await api.post('/users/profile')
+	const res = await api.post('/users/me/profile')
 	return res.data
 }
 
@@ -40,6 +40,32 @@ export async function getSameService(data) {
 
 export async function getServices() {
 	const res = await api.get('/users/services')
+	return res.data
+}
+
+export async function getWorkers(data) {
+	const res = await api.post('/users/services/nameOnly', data)
+	return res.data
+}
+
+export async function getVerfificationCode(data) {
+	const res = await api.post('/users/forgotPSWD', data)
+	return res.data
+}
+
+export async function verifyCode(data) {
+	const res = await api.post('/users/verifyCode', data)
+	return res.data
+}
+
+export async function updatePSWD(data) {
+	const res = await api.post('/users/update/password', data)
+	return res.data
+}
+
+export async function authorize(data) {
+	if (!localStorage.getItem('token')) return
+	const res = await api.post('/users/validate', data)
 	return res.data
 }
 

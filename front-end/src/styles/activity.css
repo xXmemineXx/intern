@@ -91,3 +91,20 @@
 	top: 0px;
 	right: 0px;
 }
+
+.inlineOpt {
+	position: absolute;
+	display: flex;
+	bottom: 5%;
+	justify-self: center;
+}
+
+.inlineOpt button {
+	padding: 1rem;
+}
+
+.review {
+	display: block;
+	text-align: start;
+	margin-block: 15px;
+}

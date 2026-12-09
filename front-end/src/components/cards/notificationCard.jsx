@@ -30,7 +30,6 @@ export default function Notif({object, callback}) {
 			 onClick={()  => callback?.(object)}>
 			<div className="notifHead">
 				<p> {header.toUpperCase()} </p>
-				<p className="sender"> from : {object?.sender_id} </p>
 			</div>
 			<div className="notifBody">
 				<p> {object.message} </p>

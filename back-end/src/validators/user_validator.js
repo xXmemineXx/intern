@@ -1,7 +1,6 @@
 const { z } = require('zod')
 
 exports.createUserSchema = z.strictObject({
-	id_ : z.string(),
 	name_ : z.string().trim(),
 	firstname_ : z.string().trim(),
 	phone_: z.string(),
@@ -19,12 +18,12 @@ exports.accountSearch = z.strictObject({
 })
 
 exports.accountLog = z.strictObject({
-	id_ : z.string(),
+	mail : z.string(),
 	password : z.string()
 })
 
 exports.accountStatusSchema = z.strictObject({
-	id_ : z.string(),
-	account_status : z.string()
+	request_id : z.number().int(),
+	status : z.string()
 })
 

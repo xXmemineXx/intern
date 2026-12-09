@@ -39,7 +39,19 @@ exports.create = async (req, res, next) => {
 		req.body.password_hash = password_hash
 		if (req_type == undefined) req_type = 'create_user'
 		const user = await user_service.create(req_type, req.body)
-		res.status(201).json(user)
+		return res.status(201).json(user)
+	} catch (err) {
+		next(err)
+	}
+}
+
+exports.validate = async (req, res, next) => {
+	try {
+		if (!req.body.status || !req.body.request_id) {
+			return res.json({error : "do not have the requested data"})
+		}
+		await user_service.validation(req.body.request_id, req.body.status)
+		return res.json({success : `request set to ${req.body?.status}`})
 	} catch (err) {
 		next(err)
 	}
@@ -47,8 +59,9 @@ exports.create = async (req, res, next) => {
 
 exports.update = async (req, res, next) => {
 	try {
-		const {id_, ...data} = req.body
-		const usr = await user_service.getId(id_)
+		const {mail, ...data} = req.body
+		const usr = await user_service.getByMail(mail)
+		const {id_} = usr
 
 		if (usr.account_status == 'pending' && data.account_status == 'blocked') {
 			const user = await user_service.delete(id_)
@@ -71,8 +84,8 @@ exports.find = async (req, res, next) => {
 
 exports.log = async (req, res, next) => {
 	try {
-		const { password, id_ } = req.body
-		const user = await user_service.getId(id_)
+		const { password, mail } = req.body
+		const user = await user_service.getByMail(mail)
 		const SECRET = process.env.JWT_SECRET
 
 		if (!user || !(await bcrypt.compare(password, user.password_hash) )) {
@@ -115,11 +128,28 @@ exports.subordinates = async (req, res, next) => {
 	}
 };
 
+exports.potentialSuperior = async (req, res, next) => {
+	try {
+		const serviceID = req.body?.service_id
+		if (!serviceID) {
+			res.json({error : "no service sent"})
+		} else {
+			const workers = await user_service.workers(serviceID)
+			res.json(workers)
+		}
+	} catch (err) {
+		next(err)
+	}
+}
+
 exports.listPendingAccount = async (req, res, next) => {
 	try {
 		const userId = req.user.id_;
+		const user = await user_service.getId(userId)
 
-		const waiting = await user_service.listPendingAccount(userId)
+		const waiting = ["rh", "admin"].includes(user.account_role)
+										? await user_service.listAllPendingAccount()
+										: await user_service.listPendingAccount(userId)
 
 		res.json(waiting)
 
@@ -127,7 +157,7 @@ exports.listPendingAccount = async (req, res, next) => {
 		next(err)
 	}
 }
-
+ 
 exports.myInfos = async (req, res, next) => {
 	try {
 		const userId = req.user.id_
@@ -142,12 +172,15 @@ exports.forgotPSWD = async (req, res, next) => {
 	try {
 		if (!req.body.mail) { res.json({error : "no email sent"}) }
 
-		const user = user_service.getMail(req.body.mail)
+		const user = await user_service.getMail(req.body.mail)
 
-		if (!user) {res.json({error : "user not found"})}
-
-		const {mail} = req.body
-		mail_service.notify(mail)
+		if (!user?.mail_) {
+			res.json({error : "user not found"})
+		} else {
+			const {mail} = req.body
+			mail_service.notify(mail)
+			res.json({succes : `email sent to ${mail}`})
+		}
 	} catch (err) {
 		next(err)
 	}
@@ -155,10 +188,24 @@ exports.forgotPSWD = async (req, res, next) => {
 
 exports.verifyMail = async (req, res, next) => {
 	try {
-		const {email} = req.body
-		if (!mail_service.verify(email, req.body.code)) {
+		const {email, code} = req.body
+		const verified = await mail_service.verify(email, code)
+		if (!verified) {
 		  return res.status(400).json({ error: "Invalid or expired code" });
 		}
+		return res.json({success : "mail verified"})
+	} catch (err) {
+		next(err)
+	}
+}
+
+exports.changePSWD = async (req, res, next) => {
+	try {
+		const {mail, password} = req.body
+		const password_hash = await bcrypt.hash(password, 10)
+
+		await user_service.changePSWD(mail, password_hash)
+		return res.json({success : `password changed successfully for ${mail}`})
 	} catch (err) {
 		next(err)
 	}

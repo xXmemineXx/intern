@@ -1,0 +1,41 @@
+.info {
+	display: flex;
+	position: relative;
+	justify-content: center;
+	z-index: 4;
+}
+
+@media(max-width: 767px) {
+	.info {
+		display: block;
+	}
+}
+
+.section {
+	margin: 15px;
+	padding: 1rem;
+	background-color: var(--bar);
+	border-radius: 15px;
+	transition: 0.3s;
+	flex: 1;
+	box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+	border-color: var(--grave);
+	border-left: 1px solid;
+	border-bottom: 1px solid;
+	height: fit-content;
+}
+
+.section h3 {
+	text-align: center;
+	align-self: center;
+	position: relative;
+	margin: 0px;
+	padding: 10px;
+	border-bottom: 1px dashed var(--grave);
+}
+
+.content:has(.info) .inlineOpt {
+	margin: 5rem;
+	position: relative;
+	z-index: 5;
+}

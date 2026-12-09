@@ -5,4 +5,6 @@ const auth = require('../middlewares/auth')
 
 router.get('/pending', auth, permit.list)
 
+//router.get('/type', permit.types)
+
 module.exports = router

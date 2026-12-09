@@ -52,9 +52,25 @@ exports.getMail = async (mail) => {
     })
 
   } catch (err) {
-
+    throw err
   }
+}
 
+exports.getByMail = async (mail) => {
+  try {
+    return await prisma.users.findUnique({
+      select : {
+        mail_ : true,
+        id_ : true,
+        password_hash : true,
+      },
+      where : {
+        mail_ : mail
+      }
+    })
+  } catch (err) {
+    throw err
+  }
 }
 
 exports.create = async (reqType, content) => {
@@ -98,7 +114,7 @@ exports.delete = async (id) => {
 exports.subordinates = async (id) => {
   try {
     const subordinates = await prisma.$queryRaw`
-      SELECT * FROM get_subordinates(${id}::varchar)
+      SELECT * FROM get_subordinates(${id})
     `;
     return subordinates
   } catch (err) {
@@ -117,6 +133,19 @@ exports.listPendingAccount = async (id) => {
   }
 }
 
+exports.listAllPendingAccount = async () => {
+  try {
+    const pendings = await prisma.requests.findMany({
+      where : {
+        status : "waiting"
+      }
+    })
+    return pendings
+  } catch (err) {
+    throw err
+  }
+}
+
 exports.informations = async (id) => {
   try {
     const me = await prisma.users.findUnique({
@@ -130,6 +159,53 @@ exports.informations = async (id) => {
   }
 }
 
+exports.workers = async (service) => {
+  try {
+    const workers = await prisma.users.findMany({
+      select : {
+        id_ : true,
+        name_ : true,
+        firstname_ : true,
+      },
+      where : {
+        service : service,
+      }
+    })
+    return workers
+  } catch (err) {
+    throw (err)
+  }
+}
+
+exports.changePSWD = async (mail, password) => {
+  try {
+    return await prisma.users.update({
+      where : {
+        mail_ : mail
+      },
+      data : {
+        password_hash : password
+      }
+    })
+  } catch (err) {
+    throw (err)
+  }
+}
+
+exports.validation = async (req_id, status) => {
+  try {
+    return await prisma.requests.update({
+      data : {
+        status : status
+      },
+      where : {
+        request_id : req_id
+      }
+    })
+  } catch (err) {
+    throw (err)
+  }
+}
 /*=====================================================
                   notification services
 ======================================================*/

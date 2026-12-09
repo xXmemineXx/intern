@@ -5,7 +5,6 @@ export function Card({object, isVertical, callback}) {
 		<div className="card CC" 
 			 onClick={() => callback?.(object)}>
 			<div className="block">
-				<p> IM : {object.id_} </p>
 				<p> Name : {object.name_} </p>
 				<p> Firstname : {object.firstname_} </p>
 			</div>

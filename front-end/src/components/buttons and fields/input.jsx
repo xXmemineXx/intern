@@ -2,6 +2,8 @@
 import {useState, useEffect, useRef} from 'react'
 import Button from '@/components/buttons and fields/button'
 
+import {useHorizontalWheel} from '@/hooks/clickEvent'
+
 import '@/styles/component style/text_input.css'
 import showen from '@/assets/show.png'
 import hidden from '@/assets/hidden.png'
@@ -9,6 +11,11 @@ import hidden from '@/assets/hidden.png'
 export default function Text_input(in_type) {
 	const [items, setItems] = useState([])
 	const [show, setShow] = useState(false)
+
+	const ref = useRef(null)
+
+	useHorizontalWheel(ref)
+
 	let plc
 
 	if (in_type.placeholder === undefined) {
@@ -62,7 +69,7 @@ export default function Text_input(in_type) {
 	if (in_type.type == "password") {
 		return (
 			<div className="in_holder">
-				<label for={in_type.name}> {in_type.label} </label>
+				<label htmlFor={in_type.name}> {in_type.label} </label>
 				<input type={show ? "text" : "password"} 
 						value={in_type.value}
 						name={in_type.name} 
@@ -109,7 +116,7 @@ export default function Text_input(in_type) {
 					))}
 				</select>
 				<div className="in_holder">
-					<label for={in_type.name}> {in_type.label} </label>
+					<label htmlFor={in_type.name}> {in_type.label} </label>
 					<input className="input"
 							type={in_type.type}
 							pattern="[0-9 ]{9,10}"
@@ -124,9 +131,10 @@ export default function Text_input(in_type) {
 	} else if (in_type.type == "select")  {
 		return (
 			<div className="in_holder">
-				<label for={in_type.name}> {in_type.label} </label>
+				<label htmlFor={in_type.name}> {in_type.label} </label>
 				<select className="input" id={in_type.name} name={in_type.name} value={in_type.value} onChange={in_type.onChange}>
-					{in_type.options.map(o => (
+					{in_type.options
+					?.map(o => (
 						<option key={o.value} value={o.value} className="input">
 							{o.label}
 						</option>
@@ -146,7 +154,7 @@ export default function Text_input(in_type) {
 				<p className="newFile" type="button" onClick={() => inputRef.current.click()}>
 					{in_type.label ?? "Add files"}
 				</p>
-				<div className="strip">
+				<div className="strip" ref={ref}>
 					{items.map((item) => (
 						<div key={item.id} className="thumb">
 							{item.preview ? (
@@ -164,11 +172,33 @@ export default function Text_input(in_type) {
 				</div>
 			</div>
 		)
+	} else if (in_type.type == "date") {
+		return (
+			<div className="in_holder">
+				<label htmlFor={in_type.name}> {in_type.label} </label>
+				<input className="input"
+						type="date"
+						name={in_type.name}
+						value={in_type.value ?? ''}
+						min={in_type.min}
+						max={in_type.max}
+						onChange={in_type.onChange} />
+			</div>
+		)
+	} else if (in_type.type == "balance") {
+		return (
+			<div className="balance_holder">
+				<label htmlFor={in_type.name}> {in_type.label} </label>
+				<input className="input"
+						
+				/>
+			</div>
+		)
 	}
 
 	return (
 		<div className="in_holder">
-			<label for={in_type.name}> {in_type.label} </label>
+			<label htmlFor={in_type.name}> {in_type.label} </label>
 			<input 	className="input"
 					type={in_type.type}
 					name={in_type.name}

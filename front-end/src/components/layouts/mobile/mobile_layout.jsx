@@ -142,7 +142,6 @@ function MainPage_M({onLogout, user, followed, follow}) {
 
 			<div className={showUser ? "userPane" : "hiddenPan"} ref={refUserDiv}>
 				<div>
-					<p>IM : {user.id}</p>
 					<p>name : {user.name}</p>
 				</div>
 				<div className="usrParam">
